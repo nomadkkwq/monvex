@@ -5,7 +5,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
 import { useTranslation } from 'react-i18next';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { getAsset } from '@/config';
+import { APP_SCHEME, getAsset } from '@/config';
 import { parsePayment } from '@/core/payment';
 import { useSend } from '@/store/send';
 import { Banner, Button, Field, IconButton, Screen, Txt } from '@/ui/components';
@@ -101,7 +101,7 @@ export default function Scan() {
                 setManual(v);
                 setError(null);
               }}
-              placeholder="qalqan:pay?… / 0x… / T…"
+              placeholder={`${APP_SCHEME}:pay?… / 0x… / T…`}
               mono
               autoCapitalize="none"
               autoCorrect={false}

@@ -2,7 +2,7 @@ import { RAMP, getAsset, type AssetId, type Fiat } from '@/config';
 import { toBaseUnits } from '@/core/amount';
 import { addressFor } from '@/core/chains';
 import { randomInt } from '@/core/random';
-import { DEMO_LEDGER } from '@/demo/device';
+import { isDemo } from '@/env/mode';
 import { ledgerRamp } from '@/demo/ledger';
 import { useNotifications } from '@/store/notifications';
 import { useWallet } from '@/store/wallet';
@@ -168,4 +168,4 @@ export const ledgerDemoRamp: RampProvider = {
   },
 };
 
-export const rampProvider: RampProvider = DEMO_LEDGER ? ledgerDemoRamp : demoRamp;
+export const getRampProvider = (): RampProvider | null => (isDemo() ? ledgerDemoRamp : null);

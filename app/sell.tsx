@@ -3,13 +3,14 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ASSETS, FIATS, RAMP, getAsset, type AssetId, type Fiat } from '@/config';
+import { listAssets, FIATS, RAMP, getAsset, type AssetId, type Fiat } from '@/config';
 import { sanitizeAmountInput, toBaseUnits } from '@/core/amount';
 import { useBalances } from '@/services/balances';
-import { RampQuoteError, formatCardInput, luhnValid, rampProvider, type SellQuote } from '@/services/demoRamp';
+import { RampQuoteError, formatCardInput, luhnValid, getRampProvider, type RampProvider, type SellQuote } from '@/services/demoRamp';
 import { formatCrypto, formatFiat, formatNumber } from '@/services/fx';
 import { usePrices } from '@/services/prices';
-import { DEMO_LEDGER } from '@/demo/device';
+import { isDemo } from '@/env/mode';
+import { NotConfigured } from '@/ui/NotConfigured';
 import { useSettings } from '@/store/settings';
 import { useAuthorize } from '@/ui/AuthProvider';
 import { AssetIcon, Button, Card, Field, Screen, Segmented, Txt, useToast } from '@/ui/components';
@@ -20,6 +21,13 @@ import { useLocale } from '@/ui/useLocale';
 
 
 export default function Sell() {
+  const { t } = useTranslation();
+  const provider = getRampProvider();
+  if (!provider) return <NotConfigured integration="offRamp" title={t('sell.title')} />;
+  return <SellInner rampProvider={provider} />;
+}
+
+function SellInner({ rampProvider }: { rampProvider: RampProvider }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const locale = useLocale();
@@ -94,7 +102,7 @@ export default function Sell() {
     setDoneId(res.id);
   };
 
-  if (doneId) return <DemoSuccess title={t('sell.successTitle')} summary={summary} id={doneId} note={DEMO_LEDGER ? t('demo.debitedNote') : undefined} onDone={() => router.replace('/(tabs)')} />;
+  if (doneId) return <DemoSuccess title={t('sell.successTitle')} summary={summary} id={doneId} note={isDemo() ? t('demo.debitedNote') : undefined} onDone={() => router.replace('/(tabs)')} />;
 
   return (
     <Screen back title={t('sell.title')} footer={<Button title={t('sell.sell')} disabled={!quote.data || !cardOk || overBalance || processing} loading={processing} onPress={submit} />}>
@@ -109,7 +117,7 @@ export default function Sell() {
         />
         <DemoBadge text={t('demo.paymentNotProcessed')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          {ASSETS.map((x) => x.id).map((id) => {
+          {listAssets().map((x) => x.id).map((id) => {
             const a = getAsset(id)!;
             const active = id === assetId;
             return (

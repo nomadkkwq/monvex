@@ -1,12 +1,15 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomBytes } from '@noble/hashes/utils.js';
 import { getAsset, type AssetId } from '@/config';
 import { bytesToHex } from '@/core/bytes';
 import { ChainError, type FeeEstimate, type Tx, type TxStatus } from '@/core/types';
 
-export const LEDGER_KEY = 'qalqan.demoLedger.v1';
-export const RAMP_COUNTERPARTY = 'Qalqan Pay · DEMO';
-export const SWAP_COUNTERPARTY = 'Qalqan Swap · DEMO';
+export const LEDGER_KEY = 'monvex.demoLedger.v1';
+export const RAMP_COUNTERPARTY = 'MONVEX Pay · DEMO';
+export const SWAP_COUNTERPARTY = 'MONVEX Swap · DEMO';
+const LEGACY_COUNTERPARTIES: Record<string, string> = { 'Qalqan Pay · DEMO': RAMP_COUNTERPARTY, 'Qalqan Swap · DEMO': SWAP_COUNTERPARTY };
 export const isInternalCounterparty = (c: string) => c === RAMP_COUNTERPARTY || c === SWAP_COUNTERPARTY;
+const renameLegacy = (c: string) => LEGACY_COUNTERPARTIES[c] ?? c;
 export const CONFIRM_MS = 2500;
 
 export const DEMO_FEES = {
@@ -57,10 +60,31 @@ function webBackend(): Backend | null {
   }
 }
 
-let backend: Backend = webBackend() ?? memoryBackend;
+const nativeBackend: Backend = {
+  get: () => memory,
+  set: (v) => {
+    memory = v;
+    AsyncStorage.setItem(LEDGER_KEY, v).catch(() => {});
+  },
+  remove: () => {
+    memory = null;
+    AsyncStorage.removeItem(LEDGER_KEY).catch(() => {});
+  },
+};
 
-export function useMemoryBackendForTests() {
-  memory = null;
+const web = webBackend();
+let backend: Backend = web ?? nativeBackend;
+let hydrated = web !== null;
+
+export async function hydrateLedger() {
+  if (hydrated) return;
+  hydrated = true;
+  const raw = await AsyncStorage.getItem(LEDGER_KEY).catch(() => null);
+  if (raw !== null && memory === null) memory = raw;
+}
+
+export function useMemoryBackendForTests(raw: string | null = null) {
+  memory = raw;
   backend = memoryBackend;
 }
 
@@ -94,6 +118,10 @@ function load(): LedgerState {
   try {
     const s = JSON.parse(raw) as LedgerState;
     if (s?.v !== 1 || typeof s.balances !== 'object' || !Array.isArray(s.txs)) return empty();
+    for (const tx of s.txs) {
+      tx.from = renameLegacy(tx.from);
+      tx.to = renameLegacy(tx.to);
+    }
     return s;
   } catch {
     return empty();

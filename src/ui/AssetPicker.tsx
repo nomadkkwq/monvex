@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { ASSET_GROUPS, type AssetId } from '@/config';
+import { assetGroups, type AssetId } from '@/config';
 import { useBalances } from '@/services/balances';
 import { fiatValue, formatCrypto } from '@/services/fx';
 import { usePrices } from '@/services/prices';
@@ -25,7 +25,7 @@ export function AssetPicker({ onPick, mode }: { onPick: (id: AssetId) => void; m
   return (
     <View style={{ gap: space(3), paddingTop: space(2) }}>
       <Card style={{ paddingVertical: space(1) }}>
-        {ASSET_GROUPS.map((g, gi) => {
+        {assetGroups().map((g, gi) => {
           const first = g.assets[0];
           const multi = g.assets.length > 1;
           const disabled = mode === 'send' && g.assets.every((a) => !a.canSend);

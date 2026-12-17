@@ -3,8 +3,8 @@ import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { APP_NAME, ASSETS, ASSET_GROUPS, FAUCETS, getAsset } from '@/config';
-import { DEMO_LEDGER } from '@/demo/device';
+import { APP_NAME, listAssets, assetGroups, FAUCETS, getAsset } from '@/config';
+import { isDemo } from '@/env/mode';
 import { useBalances } from '@/services/balances';
 import { CHART_RANGES, usePortfolioChart, type ChartRange } from '@/services/chart';
 import { fiatValue, formatCrypto, formatFiat, formatPercent } from '@/services/fx';
@@ -118,7 +118,7 @@ export default function Home() {
   const [scrub, setScrub] = useState<number | null>(null);
   const [selectedTx, setSelectedTx] = useState<Tx | null>(null);
 
-  const focusGroup = focus ? ASSET_GROUPS.find((g) => g.symbol === focus) ?? null : null;
+  const focusGroup = focus ? assetGroups().find((g) => g.symbol === focus) ?? null : null;
   const focusAsset = focusGroup?.assets[0] ?? null;
 
   const totals = useMemo(() => {
@@ -173,7 +173,7 @@ export default function Home() {
             {t('home.walletName')}
           </Txt>
           <Txt variant="caption" color="textMuted">
-            {APP_NAME} · {DEMO_LEDGER ? t('home.demoWallet') : t('home.testnetWallet')}
+            {APP_NAME} · {isDemo() ? t('home.demoWallet') : t('home.testnetWallet')}
           </Txt>
         </View>
         <IconButton round name="scan-outline" size={20} label={t('pay.scanTitle')} onPress={() => router.push({ pathname: '/scan', params: { mode: 'pay' } })} />
@@ -243,7 +243,7 @@ export default function Home() {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
           <Chip label={t('home.all')} active={!focus} onPress={() => setFocus(null)} />
-          {ASSET_GROUPS.map((g) => (
+          {assetGroups().map((g) => (
             <Chip key={g.symbol} label={g.symbol} active={focus === g.symbol} onPress={() => setFocus(g.symbol)} />
           ))}
         </ScrollView>
@@ -254,11 +254,7 @@ export default function Home() {
         <Action primary icon="arrow-up" label={t('home.send')} onPress={() => router.push('/send')} />
         <Action icon="arrow-down" label={t('home.receive')} onPress={() => router.push('/receive')} />
         <Action icon="add" label={t('home.buy')} onPress={() => router.push('/buy')} />
-        {DEMO_LEDGER ? (
-          <Action icon="swap-horizontal" label={t('home.swap')} onPress={() => router.push('/swap')} />
-        ) : (
-          <Action icon="cash-outline" label={t('home.sell')} onPress={() => router.push('/sell')} />
-        )}
+        <Action icon="swap-horizontal" label={t('home.swap')} onPress={() => router.push('/swap')} />
       </Appear>
 
       {anyError ? <Banner kind="warning" text={balances.some((b) => b.raw !== null) ? t('home.offline') : t('home.offlineNoData')} /> : null}
@@ -266,9 +262,9 @@ export default function Home() {
 
       {empty ? (
         <Card style={{ gap: space(3) }}>
-          <Txt variant="h2">{DEMO_LEDGER ? t('demo.emptyTitle') : t('home.emptyTitle')}</Txt>
-          <Txt color="textMuted">{DEMO_LEDGER ? t('demo.emptyText') : t('home.emptyText')}</Txt>
-          {DEMO_LEDGER ? (
+          <Txt variant="h2">{isDemo() ? t('demo.emptyTitle') : t('home.emptyTitle')}</Txt>
+          <Txt color="textMuted">{isDemo() ? t('demo.emptyText') : t('home.emptyText')}</Txt>
+          {isDemo() ? (
             <Button title={t('home.buy')} icon="add" variant="accent" onPress={() => router.push('/buy')} />
           ) : (
             FAUCETS.map((f) => <Button key={f.id} title={f.label} variant="secondary" icon="open-outline" onPress={() => Linking.openURL(f.url)} />)
@@ -300,7 +296,7 @@ export default function Home() {
           )}
         </View>
         <View style={{ paddingHorizontal: space(2) }}>
-          <LineChart values={chart.empty ? Array.from({ length: 30 }, (_, i) => Math.sin(i / 4) * 0.2 + 1) : chart.values} height={150} color={chart.empty ? colors.textFaint : colors.highlight} onScrub={chart.empty ? undefined : setScrub} />
+          <LineChart values={chart.empty || chart.error ? Array.from({ length: 30 }, (_, i) => Math.sin(i / 4) * 0.2 + 1) : chart.values} height={150} color={chart.empty || chart.error ? colors.textFaint : colors.highlight} onScrub={chart.empty || chart.error ? undefined : setScrub} />
         </View>
         <View style={{ flexDirection: 'row', gap: space(1.5), paddingHorizontal: space(4), justifyContent: 'space-between' }}>
           {CHART_RANGES.map((r) => (
@@ -322,7 +318,14 @@ export default function Home() {
             </View>
           ))}
         </View>
-        {!chart.loading && !chart.empty && !chart.live ? (
+        {chart.error ? (
+          <Pressable accessibilityRole="button" onPress={chart.retry} style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5), paddingHorizontal: space(4) }}>
+            <Ionicons name="refresh" size={13} color={colors.warning} />
+            <Txt variant="caption" style={{ color: colors.warning, fontSize: 11, flex: 1 }}>
+              {t('home.chartError')}
+            </Txt>
+          </Pressable>
+        ) : !chart.loading && !chart.empty && !chart.live ? (
           <Txt variant="caption" color="textFaint" style={{ paddingHorizontal: space(4), fontSize: 11 }}>
             {t('home.chartDemo')}
           </Txt>
@@ -333,7 +336,7 @@ export default function Home() {
       <Appear delay={280}>
         <SectionTitle title={t('home.assets')} />
         <Card style={{ paddingVertical: space(1) }}>
-          {ASSETS.map((a, i) => {
+          {listAssets().map((a, i) => {
             const b = balances.find((x) => x.assetId === a.id)!;
             return (
               <View key={a.id}>

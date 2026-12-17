@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { ASSETS, SPAM, getAsset, type AssetId } from '@/config';
+import { listAssets, SPAM, getAsset, type AssetId } from '@/config';
 import { addressFor, getHistory, getTxStatus } from '@/core/chains';
 import { fromBaseUnits } from '@/core/amount';
 import type { Tx } from '@/core/types';
+import { getMode } from '@/env/mode';
 import { useWallet } from '@/store/wallet';
 
 export function isSpam(tx: Tx): boolean {
@@ -24,11 +25,17 @@ export function mergeHistory(remote: Tx[], pending: Tx[]): Tx[] {
   return [...unique.values()].sort((a, b) => b.timestamp - a.timestamp);
 }
 
+const forMode = (pending: Tx[]) => {
+  const mode = getMode();
+  return pending.filter((p) => (p.mode ?? 'TESTNET') === mode);
+};
+
 export function useHistory(filter?: AssetId) {
   const addresses = useWallet((s) => s.addresses);
-  const pending = useWallet((s) => s.pending);
+  const allPending = useWallet((s) => s.pending);
+  const pending = useMemo(() => forMode(allPending), [allPending]);
   const prunePending = useWallet((s) => s.prunePending);
-  const assets = filter ? ASSETS.filter((a) => a.id === filter) : ASSETS;
+  const assets = filter ? listAssets().filter((a) => a.id === filter) : listAssets();
 
   const results = useQueries({
     queries: assets.map((a) => ({
@@ -58,7 +65,8 @@ export function useHistory(filter?: AssetId) {
 }
 
 export function usePendingTracker() {
-  const pending = useWallet((s) => s.pending);
+  const allPending = useWallet((s) => s.pending);
+  const pending = useMemo(() => forMode(allPending), [allPending]);
   const setStatus = useWallet((s) => s.setPendingStatus);
   const open = pending.filter((p) => p.status === 'pending');
   useQuery({

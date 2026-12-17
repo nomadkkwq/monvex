@@ -14,6 +14,7 @@ export type Tx = {
   fee?: string;
   feeAssetId?: AssetId;
   local?: boolean;
+  mode?: 'DEMO' | 'TESTNET' | 'PRODUCTION';
 };
 
 export type FeeEstimate = {

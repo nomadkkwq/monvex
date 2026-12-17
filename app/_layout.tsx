@@ -11,7 +11,9 @@ import { useTranslation } from 'react-i18next';
 import { initI18n, syncRtlOnStartup } from '@/i18n';
 import { hasSecureRandom } from '@/core/random';
 import { useAutoLock } from '@/security/autolock';
+import { hydrateLedger } from '@/demo/ledger';
 import { useLedgerSync } from '@/demo/useLedgerSync';
+import { useAppMode } from '@/env/mode';
 import { hasWallet } from '@/security/vault';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
@@ -24,6 +26,10 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
+
+useAppMode.subscribe((s, prev) => {
+  if (s.mode !== prev.mode) queryClient.clear();
 });
 
 const ONBOARDING = new Set(['welcome', 'create', 'import', 'unlock']);
@@ -139,14 +145,23 @@ export default function RootLayout() {
     if (i18nReady) initI18n(language);
   }, [i18nReady, language]);
 
-  if (!hydrated || !i18nReady || (!fontsLoaded && !fontError)) return null;
+  const mode = useAppMode((s) => s.mode);
+  const modeReady = useAppMode((s) => s.hydrated);
+  const [ledgerReady, setLedgerReady] = useState(false);
+
+  useEffect(() => {
+    useAppMode.getState().hydrate();
+    hydrateLedger().finally(() => setLedgerReady(true));
+  }, []);
+
+  if (!hydrated || !i18nReady || !modeReady || !ledgerReady || (!fontsLoaded && !fontError)) return null;
 
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
           <AuthProvider>
-            <AppShell />
+            <AppShell key={mode} />
           </AuthProvider>
         </ToastProvider>
       </QueryClientProvider>

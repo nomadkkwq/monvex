@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Qalqan — демо на двух телефонах</title>
+<title>MONVEX — демо на двух телефонах</title>
 <style>
   @font-face { font-family: Inter; src: url(/fonts/Inter_400Regular.ttf) format('truetype'); font-weight: 400; font-display: swap; }
   @font-face { font-family: Inter; src: url(/fonts/Inter_500Medium.ttf) format('truetype'); font-weight: 500; font-display: swap; }
@@ -52,6 +52,8 @@
   @keyframes rise { to { opacity: 1; transform: none; } }
   .label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: var(--muted); padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.04); border: 1px solid var(--border); }
   .label b { color: var(--text); font-weight: 600; }
+  .label .mode { font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; background: rgba(255,176,32,.14); color: #FFB020; }
+  .label .mode.testnet { background: rgba(255,255,255,.08); color: var(--text); }
   .label i { width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 8px var(--success); }
 
   .scaler { position: relative; }
@@ -104,14 +106,14 @@
 <header>
   <div class="brand">
     <div class="mark">
-      <svg width="24" height="24" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 L86 20 V48 C86 70 70 86 50 94 C30 86 14 70 14 48 V20 Z" fill="#FF5B37"/><path d="M50 20 L74 29.5 V48 C74 63 64 74 50 80 Z" fill="#fff" fill-opacity=".92"/><path d="M50 20 L26 29.5 V48 C26 63 36 74 50 80 Z" fill="#fff" fill-opacity=".35"/></svg>
+      <svg width="24" height="24" viewBox="0 0 100 100" aria-hidden="true"><polygon points="19,77 19,25 31,25 50,47 50,64 31,42 31,77" fill="#fff"/><polygon points="50,47 69,25 81,25 81,77 69,77 69,42 50,64" fill="#FF5B37"/></svg>
     </div>
     <div>
-      <h1>Qalqan</h1>
+      <h1>MONVEX</h1>
       <p>Демо на двух телефонах</p>
     </div>
   </div>
-  <span class="pill"><i></i>ДЕМО-БАЛАНС · БЕЗ БЛОКЧЕЙНА</span>
+  <span class="pill"><i></i>СИМУЛЯТОР ДВУХ ТЕЛЕФОНОВ</span>
   <div class="spacer"></div>
   <button class="btn" id="reset" type="button">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
@@ -120,9 +122,20 @@
 </header>
 
 <main id="devices"></main>
-<footer>Реальных денег и транзакций нет. Переведите монеты с одного телефона на другой — перевод пролетит между ними.</footer>
+<footer>В режиме DEMO реальных денег и транзакций нет. Режим каждого телефона выбирается в его настройках: Настройки → Режим работы.</footer>
 
 <script>
+  (function migrate() {
+    const rules = [['qalqan.web.', 'monvex.web.'], ['qalqan.demoLedger.', 'monvex.demoLedger.']];
+    for (const k of Object.keys(localStorage)) {
+      const r = rules.find(([from]) => k.startsWith(from));
+      if (!r) continue;
+      const target = r[1] + k.slice(r[0].length);
+      const v = localStorage.getItem(k);
+      if (localStorage.getItem(target) === null) localStorage.setItem(target, v);
+      if (localStorage.getItem(target) === v) localStorage.removeItem(k);
+    }
+  })();
   const DEVICES = [
     { id: 'a', label: 'Телефон A' },
     { id: 'b', label: 'Телефон B' },
@@ -135,7 +148,7 @@
     'btc-testnet': { symbol: 'BTC', decimals: 8 },
   };
   const PHONE_W = 414, PHONE_H = 868;
-  const LEDGER = 'qalqan.demoLedger.v1';
+  const LEDGER = 'monvex.demoLedger.v1';
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const main = document.getElementById('devices');
 
@@ -153,10 +166,10 @@
     const el = document.createElement('section');
     el.className = 'device';
     el.innerHTML = `
-      <div class="label"><i></i><b>${d.label}</b></div>
+      <div class="label"><i></i><b>${d.label}</b><span class="mode" data-mode="${d.id}">DEMO</span></div>
       <div class="scaler"><div class="phone" data-phone="${d.id}"><div class="screen">
         <div class="status" data-status="${d.id}"><span class="time">${clock()}</span><span class="island"></span>${statusIcons}</div>
-        <iframe title="${d.label}" name="qalqan-device:${d.id}" src="/?device=${d.id}" allow="clipboard-read; clipboard-write; camera"></iframe>
+        <iframe title="${d.label}" name="monvex-device:${d.id}" src="/?device=${d.id}" allow="clipboard-read; clipboard-write; camera"></iframe>
       </div></div></div>
       <div class="addr" data-device="${d.id}"><span class="empty">Создайте кошелёк, и здесь появятся его адреса.</span></div>`;
     main.appendChild(el);
@@ -196,6 +209,15 @@
     const a = centerOf('a'), b = centerOf('b');
     const c = arc(a, b);
     document.getElementById('lanePath').setAttribute('d', `M${a.x},${a.y} Q${c.cx},${c.cy} ${b.x},${b.y}`);
+  }
+
+  function renderModes() {
+    for (const d of DEVICES) {
+      const el = document.querySelector(`[data-mode="${d.id}"]`);
+      const mode = localStorage.getItem(`dev.${d.id}.app.mode.v1`) || 'DEMO';
+      el.textContent = mode;
+      el.classList.toggle('testnet', mode !== 'DEMO');
+    }
   }
 
   function applyTheme() {
@@ -334,7 +356,7 @@
 
   document.getElementById('reset').addEventListener('click', () => {
     if (!confirm('Удалить оба демо-кошелька и демо-балансы?')) return;
-    for (const k of Object.keys(localStorage)) if (k.startsWith('dev.') || k.startsWith('qalqan.')) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith('dev.') || k.startsWith('monvex.') || k.startsWith('qalqan.')) localStorage.removeItem(k);
     location.reload();
   });
 
@@ -347,12 +369,14 @@
   });
   setInterval(() => {
     renderAddresses();
+    renderModes();
     applyTheme();
     watchLedger();
     document.querySelectorAll('.time').forEach((t) => (t.textContent = clock()));
   }, 1500);
   fit();
   renderAddresses();
+  renderModes();
   applyTheme();
   setTimeout(drawLane, 900);
 </script>

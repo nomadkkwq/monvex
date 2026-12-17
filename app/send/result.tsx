@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { EXPLORER, getAsset } from '@/config';
-import { DEMO_LEDGER } from '@/demo/device';
+import { isDemo } from '@/env/mode';
 import { toBaseUnits } from '@/core/amount';
 import { addressFor, sendAsset } from '@/core/chains';
 import { ChainError } from '@/core/types';
@@ -90,7 +90,7 @@ function ResultInner({ intent }: { intent: SendIntent }) {
       footer={
         state.kind === 'sending' ? null : state.kind === 'sent' ? (
           <View style={{ gap: space(3) }}>
-            {DEMO_LEDGER ? null : <Button title={t('result.openExplorer')} icon="open-outline" variant="secondary" onPress={() => Linking.openURL(EXPLORER.tx(asset.chain, state.hash))} />}
+            {isDemo() ? null : <Button title={t('result.openExplorer')} icon="open-outline" variant="secondary" onPress={() => Linking.openURL(EXPLORER.tx(asset.chain, state.hash))} />}
             {savedContact ? null : (
               <Button
                 title={t('contacts.saveRecipient')}

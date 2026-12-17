@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { APP_NAME, FIATS, type Fiat } from '@/config';
+import { useAppMode } from '@/env/mode';
 import { useContacts } from '@/store/contacts';
 import { useNotifications } from '@/store/notifications';
 import { LANGUAGES, useSettings, type ThemeMode } from '@/store/settings';
-import { Button, Section, ListRow, Screen, Segmented, Sheet, Txt } from '@/ui/components';
+import { Button, Section, ListRow, Screen, Segmented, Sheet, Txt, Toggle } from '@/ui/components';
 import { LANGUAGE_NAMES, useChangeLanguage } from '@/ui/language';
 import { ResetWalletSheet } from '@/ui/ResetWalletSheet';
 import { space, useTheme } from '@/ui/theme';
@@ -19,6 +20,7 @@ export default function Settings() {
   const s = useSettings();
   const changeLanguage = useChangeLanguage();
   const contactsCount = useContacts((c) => c.contacts.length);
+  const mode = useAppMode((m) => m.mode);
   const notifyEnabled = useNotifications((n) => n.enabled);
   const setNotifyEnabled = useNotifications((n) => n.setEnabled);
   const [sheet, setSheet] = useState<null | 'language' | 'currency' | 'legal'>(null);
@@ -27,6 +29,7 @@ export default function Settings() {
   return (
     <Screen tabs title={t('settings.title')}>
       <Section title={t('settings.general')}>
+        <ListRow icon="options-outline" label={t('settings.mode')} value={mode} onPress={() => router.push('/settings/mode')} />
         <ListRow icon="language-outline" label={t('settings.language')} value={LANGUAGE_NAMES[s.language]} onPress={() => setSheet('language')} />
         <ListRow icon="cash-outline" label={t('settings.currency')} value={s.currency} onPress={() => setSheet('currency')} />
         <View style={{ paddingVertical: space(3), gap: space(2) }}>
@@ -49,7 +52,7 @@ export default function Settings() {
           icon="notifications-outline"
           label={t('settings.notifications')}
           chevron={false}
-          right={<Switch value={notifyEnabled} onValueChange={setNotifyEnabled} trackColor={{ true: colors.highlight, false: colors.surface3 }} thumbColor="#FFFFFF" accessibilityLabel={t('settings.notifications')} />}
+          right={<Toggle value={notifyEnabled} onValueChange={setNotifyEnabled} trackColor={{ true: colors.highlight, false: colors.surface3 }} thumbColor="#FFFFFF" accessibilityLabel={t('settings.notifications')} />}
         />
       </Section>
 
@@ -60,7 +63,7 @@ export default function Settings() {
 
       <Section title={t('settings.about')}>
         <ListRow icon="information-circle-outline" label={APP_NAME} value={`v${Constants.expoConfig?.version ?? '0.1.0'}`} chevron={false} />
-        <ListRow icon="git-network-outline" label={t('settings.network')} value={t('settings.networkTest')} chevron={false} />
+        <ListRow icon="git-network-outline" label={t('settings.network')} value={mode === 'DEMO' ? t('settings.networkDemo') : t('settings.networkTest')} chevron={false} />
         <ListRow icon="document-text-outline" label={t('legal.termsTitle')} onPress={() => setSheet('legal')} />
         <ListRow icon="shield-checkmark-outline" label={t('legal.privacyTitle')} onPress={() => setSheet('legal')} />
       </Section>

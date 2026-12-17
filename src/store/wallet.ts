@@ -4,9 +4,10 @@ import type { AssetId, ChainId } from '@/config';
 import type { Addresses } from '@/core/derive';
 import type { Tx, TxStatus } from '@/core/types';
 import type { PriceData } from '@/services/prices';
+import { getMode, type AppMode } from '@/env/mode';
 import { persistStorage } from './storage';
 
-export type CachedBalance = { raw: string; updatedAt: number };
+export type CachedBalance = { raw: string; updatedAt: number; mode?: AppMode };
 export type Recipient = { chain: ChainId; address: string; at: number };
 
 type WalletState = {
@@ -32,9 +33,9 @@ export const useWallet = create<WalletState>()(
     (set) => ({
       ...initial,
       setAddresses: (addresses) => set({ addresses }),
-      setBalance: (id, raw) => set((s) => ({ balances: { ...s.balances, [id]: { raw: raw.toString(), updatedAt: Date.now() } } })),
+      setBalance: (id, raw) => set((s) => ({ balances: { ...s.balances, [id]: { raw: raw.toString(), updatedAt: Date.now(), mode: getMode() } } })),
       setPrices: (prices) => set({ prices }),
-      addPending: (tx) => set((s) => ({ pending: [tx, ...s.pending.filter((p) => p.hash !== tx.hash)] })),
+      addPending: (tx) => set((s) => ({ pending: [{ ...tx, mode: getMode() }, ...s.pending.filter((p) => p.hash !== tx.hash)] })),
       setPendingStatus: (hash, status) => set((s) => ({ pending: s.pending.map((p) => (p.hash === hash ? { ...p, status } : p)) })),
       prunePending: (known) =>
         set((s) => ({ pending: s.pending.filter((p) => !known.has(p.hash) && Date.now() - p.timestamp < 7 * 24 * 3600_000) })),

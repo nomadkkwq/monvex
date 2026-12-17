@@ -21,17 +21,18 @@ type State = {
   items: Note[];
   seen: string[];
   seeded: boolean;
+  seededModes: string[];
   enabled: boolean;
   add: (note: Omit<Note, 'ts' | 'read'> & { ts?: number }) => void;
   markAllRead: () => void;
   clear: () => void;
-  seed: (hashes: string[]) => void;
+  seed: (hashes: string[], mode?: string) => void;
   markSeen: (hashes: string[]) => void;
   setEnabled: (v: boolean) => void;
   reset: () => void;
 };
 
-const initial = { items: [] as Note[], seen: [] as string[], seeded: false, enabled: true };
+const initial = { items: [] as Note[], seen: [] as string[], seeded: false, seededModes: [] as string[], enabled: true };
 
 export const useNotifications = create<State>()(
   persist(
@@ -41,7 +42,7 @@ export const useNotifications = create<State>()(
         set((s) => (s.items.some((n) => n.id === note.id) ? s : { items: [{ ...note, ts: note.ts ?? Date.now(), read: false }, ...s.items].slice(0, 100) })),
       markAllRead: () => set((s) => ({ items: s.items.map((n) => (n.read ? n : { ...n, read: true })) })),
       clear: () => set({ items: [] }),
-      seed: (hashes) => set({ seen: hashes.slice(0, 300), seeded: true }),
+      seed: (hashes, mode) => set((s) => ({ seen: [...new Set([...hashes, ...s.seen])].slice(0, 300), seeded: true, seededModes: mode && !s.seededModes.includes(mode) ? [...s.seededModes, mode] : s.seededModes })),
       markSeen: (hashes) => set((s) => ({ seen: [...new Set([...hashes, ...s.seen])].slice(0, 300) })),
       setEnabled: (enabled) => set({ enabled }),
       reset: () => set(initial),

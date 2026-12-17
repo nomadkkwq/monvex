@@ -1,9 +1,13 @@
 import type { ExpoConfig } from 'expo/config';
-import { APP_NAME, APP_SCHEME, BUNDLE_ID } from './src/config.ts';
+import { APP_NAME, APP_SCHEME, APP_SLUG, BUNDLE_ID } from './src/brand.ts';
+
+// BUNDLE_ID: placeholder com.example.monvex until the owner provides the official reverse-domain
+// identifier via MONVEX_BUNDLE_ID. Changing it later creates a new app on the device: Keychain/Keystore
+// data does not carry over and users must restore from the recovery phrase.
 
 const config: ExpoConfig = {
   name: APP_NAME,
-  slug: 'qalqan-wallet-demo',
+  slug: APP_SLUG,
   scheme: APP_SCHEME,
   version: '0.1.0',
   orientation: 'portrait',

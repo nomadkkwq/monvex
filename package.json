@@ -1,5 +1,5 @@
 {
-  "name": "qalqan-wallet-demo",
+  "name": "monvex-wallet",
   "version": "0.1.0",
   "main": "index.ts",
   "dependencies": {

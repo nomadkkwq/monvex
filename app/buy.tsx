@@ -4,12 +4,13 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ASSETS, FIATS, RAMP, getAsset, type AssetId, type Fiat } from '@/config';
+import { listAssets, FIATS, RAMP, getAsset, type AssetId, type Fiat } from '@/config';
 import { sanitizeAmountInput } from '@/core/amount';
 import { formatFiat, formatNumber } from '@/services/fx';
-import { RampQuoteError, rampProvider, type BuyQuote, type PaymentMethod } from '@/services/demoRamp';
+import { RampQuoteError, getRampProvider, type RampProvider, type BuyQuote, type PaymentMethod } from '@/services/demoRamp';
 import { usePrices } from '@/services/prices';
-import { DEMO_LEDGER } from '@/demo/device';
+import { isDemo } from '@/env/mode';
+import { NotConfigured } from '@/ui/NotConfigured';
 import { useSettings } from '@/store/settings';
 import { useAuthorize } from '@/ui/AuthProvider';
 import { AssetIcon, Banner, Button, Card, Field, Screen, Segmented, Sheet, Txt } from '@/ui/components';
@@ -55,6 +56,13 @@ function PaymentOption({ method, selected, onPress }: { method: PaymentMethod; s
 }
 
 export default function Buy() {
+  const { t } = useTranslation();
+  const provider = getRampProvider();
+  if (!provider) return <NotConfigured integration="onRamp" title={t('buy.title')} />;
+  return <BuyInner rampProvider={provider} />;
+}
+
+function BuyInner({ rampProvider }: { rampProvider: RampProvider }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const locale = useLocale();
@@ -114,7 +122,7 @@ export default function Buy() {
         title={t('buy.successTitle')}
         summary={`${formatFiat(quote.data.fiatAmount, fiat, locale)} → ≈ ${formatNumber(quote.data.cryptoAmount, locale, 8)} ${asset.symbol}`}
         id={doneId}
-        note={DEMO_LEDGER ? t('demo.creditedNote') : undefined}
+        note={isDemo() ? t('demo.creditedNote') : undefined}
         onDone={() => router.replace('/(tabs)')}
       />
     );
@@ -141,7 +149,7 @@ export default function Buy() {
             {t('buy.asset')}
           </Txt>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-            {ASSETS.map((x) => x.id).map((id) => {
+            {listAssets().map((x) => x.id).map((id) => {
               const a = getAsset(id)!;
               const active = id === assetId;
               return (

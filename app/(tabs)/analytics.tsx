@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { ASSET_GROUPS, getAsset, type Fiat } from '@/config';
+import { assetGroups, getAsset, type Fiat } from '@/config';
 import { useBalances } from '@/services/balances';
 import { fiatValue, formatFiat } from '@/services/fx';
 import { isSpam, useHistory } from '@/services/history';
@@ -89,7 +89,7 @@ export default function Analytics() {
   }, [items, prices.data, currency, period, locale]);
 
   const palette = [colors.highlight, '#7C8CF8', '#3DD68C', '#F5B53D', '#E26BD3'];
-  const allocation = ASSET_GROUPS.map((g, i) => ({
+  const allocation = assetGroups().map((g, i) => ({
     symbol: g.symbol,
     color: palette[i % palette.length],
     value: g.assets.reduce((sum, a) => {

@@ -22,3 +22,4 @@ export * from './LineChart';
 export * from './Donut';
 export * from './Section';
 export * from './BarChart';
+export * from './Toggle';

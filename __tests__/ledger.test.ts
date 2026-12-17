@@ -72,4 +72,11 @@ describe('demo ledger', () => {
     expect(await ledgerBalance('trx-nile', ALICE_TRON)).toBe(6n * TRX);
     await expect(ledgerRamp('sell', 'trx-nile', ALICE_TRON, 7n * TRX)).rejects.toMatchObject({ code: 'INSUFFICIENT_FUNDS' });
   });
+
+  it('renames demo counterparties stored before the rebrand', async () => {
+    const raw = JSON.stringify({ v: 1, balances: { [`usdt-nile:${ALICE_TRON}`]: '5000000' }, txs: [{ hash: 'h1', assetId: 'usdt-nile', kind: 'buy', from: 'Qalqan Pay · DEMO', to: ALICE_TRON, raw: '5000000', fee: '0', feeAssetId: 'usdt-nile', timestamp: 1 }] });
+    useMemoryBackendForTests(raw);
+    const txs = await ledgerHistory('usdt-nile', ALICE_TRON);
+    expect(txs[0].counterparty).toBe(RAMP_COUNTERPARTY);
+  });
 });

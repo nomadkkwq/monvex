@@ -1,6 +1,7 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { ASSETS, type AssetId } from '@/config';
+import { listAssets, type AssetId } from '@/config';
 import { addressFor, getBalance } from '@/core/chains';
+import { getMode } from '@/env/mode';
 import { useWallet } from '@/store/wallet';
 
 export type BalanceState = {
@@ -19,7 +20,7 @@ export function useBalances() {
   const client = useQueryClient();
 
   const results = useQueries({
-    queries: ASSETS.map((a) => ({
+    queries: listAssets().map((a) => ({
       queryKey: ['balance', a.id, addresses ? addressFor(a.id, addresses) : null],
       enabled: !!addresses,
       queryFn: async () => {
@@ -33,9 +34,10 @@ export function useBalances() {
     })),
   });
 
-  const balances: BalanceState[] = ASSETS.map((a, i) => {
+  const balances: BalanceState[] = listAssets().map((a, i) => {
     const q = results[i];
-    const cached = cache[a.id];
+    const entry = cache[a.id];
+    const cached = entry && entry.mode === getMode() ? entry : undefined;
     const live = q.data !== undefined && !q.isError;
     const raw = live ? BigInt(q.data as string) : cached ? BigInt(cached.raw) : null;
     return {

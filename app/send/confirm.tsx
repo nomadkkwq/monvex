@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ASSETS, getAsset } from '@/config';
+import { listAssets, getAsset } from '@/config';
 import { fromBaseUnits, toBaseUnits } from '@/core/amount';
 import { findLookalike, sameAddress } from '@/core/validate';
 import { formatCrypto, formatFiat, priceOf } from '@/services/fx';
@@ -53,7 +53,7 @@ function ConfirmInner({ draft }: { draft: SendDraft }) {
   const [busy, setBusy] = useState(false);
 
   const known = useMemo(() => {
-    const sameChain = new Set(ASSETS.filter((a) => a.chain === asset.chain).map((a) => a.id));
+    const sameChain = new Set(listAssets().filter((a) => a.chain === asset.chain).map((a) => a.id));
     const fromHistory = history.items.filter((tx) => tx.direction === 'out' && sameChain.has(tx.assetId)).map((tx) => tx.counterparty);
     const saved = recipients.filter((r) => r.chain === asset.chain).map((r) => r.address);
     return [...new Set([...saved, ...fromHistory])].filter(Boolean);

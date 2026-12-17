@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { getAsset } from '@/config';
 import { fromBaseUnits } from '@/core/amount';
 import { isInternalCounterparty } from '@/demo/ledger';
+import { getMode } from '@/env/mode';
 import { useNotifications } from '@/store/notifications';
 import { useSession } from '@/store/session';
 import { useToast } from '@/ui/components';
@@ -21,8 +22,9 @@ export function useActivityWatcher() {
     if (loading) return;
     const store = useNotifications.getState();
     const hashes = incoming.map((tx) => tx.hash);
-    if (!store.seeded) {
-      store.seed(hashes);
+    const mode = getMode();
+    if (!(store.seededModes ?? []).includes(mode)) {
+      store.seed(hashes, mode);
       return;
     }
     const seen = new Set(store.seen);

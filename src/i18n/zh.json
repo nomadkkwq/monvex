@@ -1,6 +1,6 @@
 {
   "common": {
-    "testnetBanner": "测试网络 · 演示",
+    "testnetBanner": "测试网络 · 代币无实际价值",
     "back": "返回",
     "cancel": "取消",
     "close": "关闭",
@@ -11,7 +11,8 @@
     "soon": "即将推出",
     "usePin": "使用 PIN 码",
     "save": "保存",
-    "edit": "编辑"
+    "edit": "编辑",
+    "retry": "重试"
   },
   "tabs": {
     "wallet": "钱包",
@@ -190,7 +191,8 @@
       "1W": "本周",
       "1M": "本月",
       "1Y": "今年"
-    }
+    },
+    "chartError": "图表加载失败，点击重试。"
   },
   "asset": {
     "price": "价格",
@@ -287,7 +289,8 @@
     "filterRamp": "买卖",
     "allAssets": "全部资产",
     "buy": "购买",
-    "sell": "出售"
+    "sell": "出售",
+    "loadFailed": "记录加载失败。请检查网络后重试。"
   },
   "tx": {
     "title": "交易详情",
@@ -301,7 +304,8 @@
     "fee": "手续费",
     "hash": "交易哈希",
     "hashCopied": "哈希已复制",
-    "openExplorer": "在浏览器中查看"
+    "openExplorer": "在浏览器中查看",
+    "demoHash": "演示哈希：该交易不存在于区块链上。"
   },
   "scan": {
     "title": "扫描二维码",
@@ -362,7 +366,9 @@
     "deleteWallet": "删除钱包",
     "restartTitle": "应用将重新启动",
     "restartText": "需要重启应用以更改文字方向。",
-    "restartOk": "重新启动"
+    "restartOk": "重新启动",
+    "mode": "运行模式",
+    "networkDemo": "演示账本"
   },
   "notifications": {
     "title": "通知",
@@ -489,5 +495,52 @@
     "current": "输入当前 PIN 码",
     "new": "新 PIN 码",
     "done": "PIN 码已修改"
+  },
+  "integrations": {
+    "notConfiguredTitle": "尚未接入",
+    "needsPartner": "此功能需要持牌合作方。接入之前该操作不可用，也不会扣款。",
+    "needsSetup": "此功能尚未配置，可在 DEMO 模式下体验。",
+    "openModes": "运行模式",
+    "name": {
+      "onRamp": "法币购买加密货币",
+      "offRamp": "出售加密货币并提现到卡或账户",
+      "walletPay": "通过支付服务商使用 Apple Pay 和 Google Pay",
+      "swap": "加密货币兑换",
+      "fxRates": "汇率",
+      "merchantQr": "商户扫码支付",
+      "bankPayments": "银行支付",
+      "push": "推送通知"
+    }
+  },
+  "mode": {
+    "title": "运行模式",
+    "subtitle": "模式决定应用处理哪种资金。所有模式下助记词和地址都相同。",
+    "name": {
+      "DEMO": "DEMO",
+      "TESTNET": "TESTNET",
+      "PRODUCTION": "PRODUCTION"
+    },
+    "desc": {
+      "DEMO": "本设备上的演示余额。买入、卖出和兑换均为模拟，不使用区块链。",
+      "TESTNET": "在 Sepolia、Nile 和 Testnet4 测试网络上的真实交易。代币没有价值。买入和兑换尚未接入。",
+      "PRODUCTION": "主网和真实资金。在满足以下条件之前处于锁定状态。"
+    },
+    "current": "当前",
+    "blocked": "已锁定",
+    "switched": "模式：{{mode}}",
+    "blockersTitle": "PRODUCTION 所需条件",
+    "blocker": {
+      "mainnetConfig": "主网配置和可靠的 RPC 服务商",
+      "backend": "后端 API（EXPO_PUBLIC_API_URL）",
+      "licensedPartners": "与持牌合作方签订法币业务合同",
+      "keyProtection": "使用绑定设备生物识别的密钥加密助记词",
+      "securityAudit": "外部安全审计",
+      "bundleId": "公司正式的 Bundle ID / 包名",
+      "legal": "法律意见书和牌照"
+    },
+    "simulatorNote": "在演示页面中每部手机有独立存储。模式在此处选择，而不是由页面地址决定。",
+    "confirmTitle": "切换到 {{mode}}？",
+    "confirmText": "界面将刷新。钱包和助记词会保留。",
+    "switch": "切换"
   }
 }

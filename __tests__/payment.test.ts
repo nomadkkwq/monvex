@@ -9,6 +9,11 @@ describe('payment links', () => {
     expect(parsePayment(link)).toEqual({ chain: 'tron', assetId: 'usdt-nile', to: TRON, amount: '25' });
   });
 
+  it('builds monvex links and still reads links made before the rebrand', () => {
+    expect(buildPaymentLink('usdt-nile', TRON, '25').startsWith('monvex:pay?')).toBe(true);
+    expect(parsePayment(`qalqan:pay?asset=usdt-nile&to=${TRON}&amount=7`)).toEqual({ chain: 'tron', assetId: 'usdt-nile', to: TRON, amount: '7' });
+  });
+
   it('rejects an address from another network', () => {
     expect(parsePayment(buildPaymentLink('usdt-nile', ETH, '5'))).toBeNull();
   });

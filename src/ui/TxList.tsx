@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useTranslation } from 'react-i18next';
 import { EXPLORER, getAsset } from '@/config';
-import { DEMO_LEDGER } from '@/demo/device';
+import { isDemo } from '@/env/mode';
 import { RAMP_COUNTERPARTY, SWAP_COUNTERPARTY, isInternalCounterparty } from '@/demo/ledger';
 import { findContact, useContacts } from '@/store/contacts';
 import type { Tx } from '@/core/types';
@@ -171,7 +171,13 @@ export function TxDetailsSheet({ tx, onClose }: { tx: Tx | null; onClose: () => 
             }}
           />
         </Card>
-        {DEMO_LEDGER ? null : <Button title={t('tx.openExplorer')} icon="open-outline" onPress={() => Linking.openURL(EXPLORER.tx(asset.chain, tx.hash))} />}
+        {isDemo() ? (
+          <Txt variant="caption" color="textMuted" align="center">
+            {t('tx.demoHash')}
+          </Txt>
+        ) : (
+          <Button title={t('tx.openExplorer')} icon="open-outline" onPress={() => Linking.openURL(EXPLORER.tx(asset.chain, tx.hash))} />
+        )}
       </View>
     </Sheet>
   );

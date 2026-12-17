@@ -1,6 +1,6 @@
 {
   "common": {
-    "testnetBanner": "TESTNET · DEMO",
+    "testnetBanner": "TESTNET · COINS HAVE NO VALUE",
     "back": "Back",
     "cancel": "Cancel",
     "close": "Close",
@@ -11,7 +11,8 @@
     "soon": "Soon",
     "usePin": "Use PIN",
     "save": "Save",
-    "edit": "Edit"
+    "edit": "Edit",
+    "retry": "Retry"
   },
   "tabs": {
     "wallet": "Wallet",
@@ -190,7 +191,8 @@
       "1W": "this week",
       "1M": "this month",
       "1Y": "this year"
-    }
+    },
+    "chartError": "Couldn't load the chart. Tap to retry."
   },
   "asset": {
     "price": "Price",
@@ -287,7 +289,8 @@
     "filterRamp": "Buys & sells",
     "allAssets": "All assets",
     "buy": "Purchase",
-    "sell": "Sale"
+    "sell": "Sale",
+    "loadFailed": "History didn't load. Check your connection and try again."
   },
   "tx": {
     "title": "Transaction",
@@ -301,7 +304,8 @@
     "fee": "Fee",
     "hash": "Transaction hash",
     "hashCopied": "Hash copied",
-    "openExplorer": "Open in explorer"
+    "openExplorer": "Open in explorer",
+    "demoHash": "Demo hash: this transaction does not exist on a blockchain."
   },
   "scan": {
     "title": "Scan QR",
@@ -362,7 +366,9 @@
     "deleteWallet": "Delete wallet",
     "restartTitle": "The app will restart",
     "restartText": "The app needs to restart to change the text direction.",
-    "restartOk": "Restart"
+    "restartOk": "Restart",
+    "mode": "App mode",
+    "networkDemo": "Demo ledger"
   },
   "notifications": {
     "title": "Notifications",
@@ -489,5 +495,52 @@
     "current": "Enter your current PIN",
     "new": "New PIN",
     "done": "PIN changed"
+  },
+  "integrations": {
+    "notConfiguredTitle": "Not connected",
+    "needsPartner": "This feature needs a licensed partner. Until one is connected the operation is unavailable and no money is charged.",
+    "needsSetup": "This feature is not set up yet. You can try it in DEMO mode.",
+    "openModes": "App mode",
+    "name": {
+      "onRamp": "Buying crypto with fiat",
+      "offRamp": "Selling crypto to a card or account",
+      "walletPay": "Apple Pay and Google Pay via a payment provider",
+      "swap": "Crypto swap",
+      "fxRates": "Exchange rates",
+      "merchantQr": "Merchant QR payments",
+      "bankPayments": "Bank payments",
+      "push": "Push notifications"
+    }
+  },
+  "mode": {
+    "title": "App mode",
+    "subtitle": "The mode decides what money the app works with. Your phrase and addresses are the same in every mode.",
+    "name": {
+      "DEMO": "DEMO",
+      "TESTNET": "TESTNET",
+      "PRODUCTION": "PRODUCTION"
+    },
+    "desc": {
+      "DEMO": "Demo balance on this device. Buy, sell and swap are simulated; no blockchain is used.",
+      "TESTNET": "Real transactions on the Sepolia, Nile and Testnet4 test networks. Coins have no value. Buy and swap are not connected.",
+      "PRODUCTION": "Main networks and real money. Blocked until the conditions below are met."
+    },
+    "current": "Current",
+    "blocked": "Blocked",
+    "switched": "Mode: {{mode}}",
+    "blockersTitle": "What PRODUCTION needs",
+    "blocker": {
+      "mainnetConfig": "Main network configuration and reliable RPC providers",
+      "backend": "Backend API (EXPO_PUBLIC_API_URL)",
+      "licensedPartners": "Contracts with licensed partners for fiat operations",
+      "keyProtection": "Phrase encrypted with a key bound to device biometrics",
+      "securityAudit": "External security audit",
+      "bundleId": "The company's official Bundle ID / package",
+      "legal": "Legal opinion and licences"
+    },
+    "simulatorNote": "On the demo page each phone has its own storage. The mode is chosen here, not by the page address.",
+    "confirmTitle": "Switch to {{mode}}?",
+    "confirmText": "The screen will reload. Your wallet and phrase stay.",
+    "switch": "Switch"
   }
 }

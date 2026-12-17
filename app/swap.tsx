@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ASSETS, getAsset, type AssetId } from '@/config';
+import { listAssets, getAsset, type AssetId } from '@/config';
 import { fromBaseUnits, sanitizeAmountInput, toBaseUnits } from '@/core/amount';
 import { addressFor } from '@/core/chains';
-import { DEMO_LEDGER } from '@/demo/device';
+import { isDemo } from '@/env/mode';
+import { NotConfigured } from '@/ui/NotConfigured';
 import { ledgerSwap } from '@/demo/ledger';
 import { useBalances } from '@/services/balances';
 import { formatCrypto, formatNumber } from '@/services/fx';
@@ -24,7 +25,7 @@ function AssetChips({ value, onChange }: { value: AssetId; onChange: (id: AssetI
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-      {ASSETS.map((a) => {
+      {listAssets().map((a) => {
         const active = a.id === value;
         return (
           <Pressable
@@ -47,7 +48,8 @@ function AssetChips({ value, onChange }: { value: AssetId; onChange: (id: AssetI
 }
 
 export default function Swap() {
-  if (!DEMO_LEDGER) return <Redirect href="/(tabs)" />;
+  const { t } = useTranslation();
+  if (!isDemo()) return <NotConfigured integration="swap" title={t('swap.title')} />;
   return <SwapInner />;
 }
 

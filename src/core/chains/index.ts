@@ -1,7 +1,7 @@
 import { getAsset, type AssetId } from '@/config';
 import type { Addresses } from '@/core/derive';
 import { ChainError, type FeeEstimate, type Tx, type TxStatus } from '@/core/types';
-import { DEMO_LEDGER } from '@/demo/device';
+import { isDemo } from '@/env/mode';
 import { ledgerBalance, ledgerEstimateFee, ledgerHistory, ledgerSend, ledgerTxStatus } from '@/demo/ledger';
 import { withPrivateKey } from '@/security/vault';
 import * as btc from './btc';
@@ -14,7 +14,7 @@ export function addressFor(assetId: AssetId, addresses: Addresses): string {
 }
 
 export async function getBalance(assetId: AssetId, address: string): Promise<bigint> {
-  if (DEMO_LEDGER) return ledgerBalance(assetId, address);
+  if (isDemo()) return ledgerBalance(assetId, address);
   switch (assetId) {
     case 'eth-sepolia':
       return eth.getBalance(address);
@@ -30,7 +30,7 @@ export async function getBalance(assetId: AssetId, address: string): Promise<big
 }
 
 export async function getHistory(assetId: AssetId, address: string): Promise<Tx[]> {
-  if (DEMO_LEDGER) return ledgerHistory(assetId, address);
+  if (isDemo()) return ledgerHistory(assetId, address);
   switch (assetId) {
     case 'eth-sepolia':
       return eth.getHistory(address);
@@ -46,7 +46,7 @@ export async function getHistory(assetId: AssetId, address: string): Promise<Tx[
 }
 
 export async function estimateFee(assetId: AssetId, from: string, to: string | null, amount: bigint): Promise<FeeEstimate> {
-  if (DEMO_LEDGER) return ledgerEstimateFee(assetId, to);
+  if (isDemo()) return ledgerEstimateFee(assetId, to);
   switch (assetId) {
     case 'eth-sepolia':
       return eth.estimateFee(from, to, amount);
@@ -62,7 +62,7 @@ export async function estimateFee(assetId: AssetId, from: string, to: string | n
 export async function sendAsset(assetId: AssetId, from: string, to: string, amount: bigint, fee: FeeEstimate): Promise<string> {
   const asset = getAsset(assetId);
   if (!asset?.canSend) throw new ChainError('UNSUPPORTED');
-  if (DEMO_LEDGER) return withPrivateKey(asset.chain, async () => ledgerSend(assetId, from, to, amount, fee));
+  if (isDemo()) return withPrivateKey(asset.chain, async () => ledgerSend(assetId, from, to, amount, fee));
   return withPrivateKey(asset.chain, async (key) => {
     if (assetId === 'eth-sepolia') return eth.send(key, from, to, amount, fee);
     if (assetId === 'trx-nile') return tron.sendTrx(key, from, to, amount);
@@ -72,7 +72,7 @@ export async function sendAsset(assetId: AssetId, from: string, to: string, amou
 }
 
 export async function getTxStatus(assetId: AssetId, hash: string): Promise<TxStatus> {
-  if (DEMO_LEDGER) return ledgerTxStatus(hash);
+  if (isDemo()) return ledgerTxStatus(hash);
   const chain = getAsset(assetId)!.chain;
   if (chain === 'eth') return eth.getTxStatus(hash);
   if (chain === 'tron') return tron.getTxStatus(hash);

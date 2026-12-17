@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ENV, PRICES, type CoingeckoId } from '@/config';
-import { DEMO_LEDGER } from '@/demo/device';
+import { isDemo } from '@/env/mode';
 import { useWallet } from '@/store/wallet';
 import { syntheticSeries } from './chart';
 import { fetchJson } from './http';
@@ -9,6 +9,7 @@ export type PriceData = {
   rates: Record<CoingeckoId, Record<string, number>>;
   change24h: Record<CoingeckoId, number>;
   updatedAt: number;
+  synthetic?: boolean;
 };
 
 type CgResponse = Record<string, Record<string, number>>;
@@ -38,11 +39,11 @@ export function demoPrices(): PriceData {
     const day = syntheticSeries(id, '1D', DEMO_USD[id]);
     change24h[id] = (day[day.length - 1] / day[0] - 1) * 100;
   }
-  return { rates, change24h, updatedAt: Date.now() };
+  return { rates, change24h, updatedAt: Date.now(), synthetic: true };
 }
 
 async function loadPrices(): Promise<PriceData> {
-  if (!DEMO_LEDGER) return fetchPrices();
+  if (!isDemo()) return fetchPrices();
   try {
     return await fetchPrices();
   } catch {
@@ -51,7 +52,8 @@ async function loadPrices(): Promise<PriceData> {
 }
 
 export function usePrices() {
-  const cached = useWallet((s) => s.prices);
+  const stored = useWallet((s) => s.prices);
+  const cached = stored?.synthetic && !isDemo() ? null : stored;
   const setPrices = useWallet((s) => s.setPrices);
   const q = useQuery({
     queryKey: ['prices'],

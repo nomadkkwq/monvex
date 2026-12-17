@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Switch, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ASSETS, ASSET_GROUPS } from '@/config';
+import { listAssets, assetGroups } from '@/config';
 import { isSpam, useHistory } from '@/services/history';
 import { useSettings } from '@/store/settings';
-import { Banner, Screen, Skeleton, Txt } from '@/ui/components';
+import { Banner, Button, Screen, Skeleton, Txt, Toggle } from '@/ui/components';
 import { haptics } from '@/ui/haptics';
 import { radius, space, useTheme } from '@/ui/theme';
 import { TxGroups, txKind } from '@/ui/TxList';
@@ -42,7 +42,7 @@ export default function History() {
 
   const matchesType = (k: ReturnType<typeof txKind>) =>
     type === 'all' || (type === 'in' && k === 'in') || (type === 'out' && (k === 'out' || k === 'self')) || (type === 'swap' && (k === 'swapIn' || k === 'swapOut')) || (type === 'ramp' && (k === 'buy' || k === 'sell'));
-  const filtered = items.filter((tx) => (!symbol || ASSETS.find((a) => a.id === tx.assetId)?.symbol === symbol) && matchesType(txKind(tx)));
+  const filtered = items.filter((tx) => (!symbol || listAssets().find((a) => a.id === tx.assetId)?.symbol === symbol) && matchesType(txKind(tx)));
   const hiddenCount = filtered.filter(isSpam).length;
   const visible = showHidden ? filtered : filtered.filter((tx) => !isSpam(tx));
 
@@ -64,7 +64,7 @@ export default function History() {
         </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
           <FilterChip label={t('history.allAssets')} active={!symbol} onPress={() => setSymbol(null)} />
-          {ASSET_GROUPS.map((g) => (
+          {assetGroups().map((g) => (
             <FilterChip key={g.symbol} label={g.symbol} active={symbol === g.symbol} onPress={() => setSymbol(g.symbol)} />
           ))}
         </ScrollView>
@@ -73,7 +73,7 @@ export default function History() {
             {t('history.showHidden')}
             {hiddenCount ? ` (${hiddenCount})` : ''}
           </Txt>
-          <Switch
+          <Toggle
             accessibilityLabel={t('history.showHidden')}
             value={showHidden}
             onValueChange={setShowHidden}
@@ -81,7 +81,11 @@ export default function History() {
             thumbColor="#FFFFFF"
           />
         </View>
-        {errorAssets.length ? <Banner kind="warning" text={t('history.partialError', { assets: errorAssets.map((id) => ASSETS.find((a) => a.id === id)!.symbol).join(', ') })} /> : null}
+        {errorAssets.length ? (
+          <Banner kind="warning" text={t('history.partialError', { assets: [...new Set(errorAssets.map((id) => listAssets().find((a) => a.id === id)!.symbol))].join(', ') })}>
+            <Button title={t('common.retry')} icon="refresh" variant="secondary" compact onPress={refetch} />
+          </Banner>
+        ) : null}
         {loading && items.length === 0 ? (
           <View style={{ gap: space(3), paddingTop: space(3) }}>
             {[0, 1, 2, 3].map((i) => (
@@ -89,7 +93,7 @@ export default function History() {
             ))}
           </View>
         ) : (
-          <TxGroups items={visible} emptyText={t('history.empty')} />
+          <TxGroups items={visible} emptyText={errorAssets.length === listAssets().length ? t('history.loadFailed') : t('history.empty')} />
         )}
       </View>
     </Screen>

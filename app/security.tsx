@@ -1,4 +1,4 @@
-import { Platform, Switch, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { DEMO_DEVICE } from '@/demo/device';
 import { authenticateBiometric, setBiometricsEnabled } from '@/security/biometrics';
 import { logSecurity, useSecurityLog, type SecurityEventKind } from '@/store/securityLog';
 import { useSettings } from '@/store/settings';
-import { Card, Divider, Donut, Glass, ListRow, Screen, Section, Segmented, Txt } from '@/ui/components';
+import { Card, Divider, Donut, Glass, ListRow, Screen, Section, Segmented, Txt, Toggle } from '@/ui/components';
 import { Appear } from '@/ui/motion';
 import { space, useTheme } from '@/ui/theme';
 import { useBiometrics } from '@/ui/useBiometrics';
@@ -96,7 +96,7 @@ export default function SecurityScreen() {
                 icon={bio.support.kind === 'face' ? 'scan-outline' : 'finger-print'}
                 label={bio.support.kind === 'face' ? t('biometrics.face') : t('biometrics.finger')}
                 chevron={false}
-                right={<Switch value={bio.enabled} onValueChange={toggleBio} trackColor={{ true: colors.highlight, false: colors.surface3 }} thumbColor="#FFFFFF" accessibilityLabel={t('settings.biometrics')} />}
+                right={<Toggle value={bio.enabled} onValueChange={toggleBio} trackColor={{ true: colors.highlight, false: colors.surface3 }} thumbColor="#FFFFFF" accessibilityLabel={t('settings.biometrics')} />}
               />
             ) : (
               <ListRow icon="finger-print" label={t('settings.biometrics')} value={t('settings.biometricsUnavailable')} chevron={false} />
@@ -115,7 +115,7 @@ export default function SecurityScreen() {
               icon="eye-off-outline"
               label={t('security.hideOnStart')}
               chevron={false}
-              right={<Switch value={s.hideOnStart} onValueChange={s.setHideOnStart} trackColor={{ true: colors.highlight, false: colors.surface3 }} thumbColor="#FFFFFF" accessibilityLabel={t('security.hideOnStart')} />}
+              right={<Toggle value={s.hideOnStart} onValueChange={s.setHideOnStart} trackColor={{ true: colors.highlight, false: colors.surface3 }} thumbColor="#FFFFFF" accessibilityLabel={t('security.hideOnStart')} />}
             />
             <ListRow icon="camera-outline" label={t('security.screenshots')} value={t('security.screenshotsValue')} chevron={false} />
           </Section>

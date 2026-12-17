@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { DEMO_LEDGER } from './device';
+import { isDemo } from '@/env/mode';
 import { CONFIRM_MS, subscribeLedger } from './ledger';
 
 export function useLedgerSync() {
   const client = useQueryClient();
 
   useEffect(() => {
-    if (!DEMO_LEDGER) return;
+    if (!isDemo()) return;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const refresh = () => {
       client.invalidateQueries({ queryKey: ['balance'] });

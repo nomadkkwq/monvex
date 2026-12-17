@@ -1,6 +1,6 @@
-export const APP_NAME = 'Qalqan';
-export const APP_SCHEME = 'qalqan';
-export const BUNDLE_ID = 'com.company.wallet';
+import { isDemo } from '@/env/mode';
+
+export { APP_NAME, APP_SCHEME, LEGACY_SCHEMES } from './brand';
 
 export const ENV = {
   ethRpcUrl: process.env.EXPO_PUBLIC_ETH_RPC_URL ?? '',
@@ -15,16 +15,6 @@ export type Fiat = 'USD' | 'AED' | 'CNY' | 'KZT' | 'EUR';
 export type CoingeckoId = 'ethereum' | 'tron' | 'tether' | 'bitcoin';
 
 export const FIATS: Fiat[] = ['USD', 'AED', 'CNY', 'KZT', 'EUR'];
-
-const DEMO_PAGE = (() => {
-  try {
-    const w = globalThis as unknown as { document?: unknown; name?: string; location?: { search?: string } };
-    if (typeof w.document === 'undefined') return false;
-    return /[?&]device=[a-z0-9_-]+/i.test(w.location?.search ?? '') || String(w.name ?? '').startsWith('qalqan-device:');
-  } catch {
-    return false;
-  }
-})();
 
 export const PATHS = {
   eth: "m/44'/60'/0'/0/0",
@@ -95,18 +85,22 @@ export const ALL_ASSETS: AssetConfig[] = [
   { id: 'btc-testnet', chain: 'btc', symbol: 'BTC', name: 'Bitcoin', network: 'Bitcoin Testnet4', decimals: 8, native: true, feeAsset: 'btc-testnet', coingeckoId: 'bitcoin', color: '#F7931A', canSend: false, glyph: '₿' },
 ];
 
-export const ASSETS: AssetConfig[] = ALL_ASSETS.filter((a) => !a.demoOnly || DEMO_PAGE);
+export const assetsForMode = (demo: boolean): AssetConfig[] => ALL_ASSETS.filter((a) => !a.demoOnly || demo);
+export const listAssets = (): AssetConfig[] => assetsForMode(isDemo());
 
 export const getAsset = (id: string): AssetConfig | undefined => ALL_ASSETS.find((a) => a.id === id);
 
-export const networksOf = (symbol: string) => ASSETS.filter((a) => a.symbol === symbol);
+export const networksOf = (symbol: string) => listAssets().filter((a) => a.symbol === symbol);
 
-export const ASSET_GROUPS: { symbol: string; assets: AssetConfig[] }[] = ASSETS.reduce<{ symbol: string; assets: AssetConfig[] }[]>((acc, a) => {
-  const g = acc.find((x) => x.symbol === a.symbol);
-  if (g) g.assets.push(a);
-  else acc.push({ symbol: a.symbol, assets: [a] });
-  return acc;
-}, []);
+export type AssetGroup = { symbol: string; assets: AssetConfig[] };
+
+export const assetGroups = (): AssetGroup[] =>
+  listAssets().reduce<AssetGroup[]>((acc, a) => {
+    const g = acc.find((x) => x.symbol === a.symbol);
+    if (g) g.assets.push(a);
+    else acc.push({ symbol: a.symbol, assets: [a] });
+    return acc;
+  }, []);
 
 export const EXPLORER = {
   tx: (chain: ChainId, hash: string) =>

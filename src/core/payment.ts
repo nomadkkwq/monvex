@@ -1,16 +1,17 @@
-import { getAsset, type AssetId, type ChainId } from '@/config';
+import { APP_SCHEME, LEGACY_SCHEMES, getAsset, type AssetId, type ChainId } from '@/config';
 import { fromBaseUnits } from './amount';
 import { checkAddress } from './validate';
 
 export type PaymentRequest = { chain: ChainId; to: string; assetId?: AssetId; amount?: string };
 
 const AMOUNT = /^\d+(\.\d{1,18})?$/;
+const OWN_LINK = new RegExp(`^(?:${[APP_SCHEME, ...LEGACY_SCHEMES].join('|')}):pay\\?(.*)$`, 'i');
 const DEFAULT_ASSET: Record<ChainId, AssetId> = { eth: 'eth-sepolia', tron: 'trx-nile', btc: 'btc-testnet' };
 
 export function buildPaymentLink(assetId: AssetId, to: string, amount?: string): string {
   const q = new URLSearchParams({ asset: assetId, to });
   if (amount) q.set('amount', amount);
-  return `qalqan:pay?${q.toString()}`;
+  return `${APP_SCHEME}:pay?${q.toString()}`;
 }
 
 function cleanAmount(v: string | null | undefined): string | undefined {
@@ -28,7 +29,7 @@ export function parsePayment(raw: string): PaymentRequest | null {
   const data = raw.trim();
   if (!data) return null;
 
-  const own = data.match(/^qalqan:pay\?(.*)$/i);
+  const own = data.match(OWN_LINK);
   if (own) {
     const q = new URLSearchParams(own[1]);
     const asset = getAsset(q.get('asset') ?? '');

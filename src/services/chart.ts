@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { ENV, getAsset, type AssetId, type CoingeckoId, type Fiat } from '@/config';
 import { fromBaseUnits } from '@/core/amount';
+import { isDemo } from '@/env/mode';
 import { fetchJson } from './http';
 import type { PriceData } from './prices';
 
@@ -73,7 +74,7 @@ function resample(points: [number, number][], times: number[]): number[] {
 
 type Series = { usd: number[]; live: boolean };
 
-async function loadSeries(id: CoingeckoId, range: ChartRange, fallbackUsd: number): Promise<Series> {
+export async function loadSeries(id: CoingeckoId, range: ChartRange, fallbackUsd: number): Promise<Series> {
   const times = chartTimes(range);
   try {
     const url = `https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=usd&days=${DAYS[range]}`;
@@ -83,7 +84,8 @@ async function loadSeries(id: CoingeckoId, range: ChartRange, fallbackUsd: numbe
     });
     if (!res.prices || res.prices.length < 2) throw new Error('EMPTY');
     return { usd: resample(res.prices, times), live: true };
-  } catch {
+  } catch (e) {
+    if (!isDemo()) throw e;
     return { usd: syntheticSeries(id, range, fallbackUsd), live: false };
   }
 }
@@ -98,6 +100,8 @@ export type ChartResult = {
   loading: boolean;
   live: boolean;
   empty: boolean;
+  error: boolean;
+  retry: () => void;
 };
 
 export function usePortfolioChart(range: ChartRange, holdings: Holding[], prices: PriceData | null | undefined, currency: Fiat, focus: AssetId | null): ChartResult {
@@ -111,6 +115,7 @@ export function usePortfolioChart(range: ChartRange, holdings: Holding[], prices
       enabled: !!prices,
       staleTime: 10 * 60_000,
       gcTime: 30 * 60_000,
+      retry: 1,
     })),
   });
 
@@ -144,5 +149,7 @@ export function usePortfolioChart(range: ChartRange, holdings: Holding[], prices
     loading,
     live: queries.length > 0 && queries.every((q) => q.data?.live),
     empty: !focus && relevant.length === 0,
+    error: queries.some((q) => q.isError),
+    retry: () => queries.forEach((q) => q.isError && q.refetch()),
   };
 }
