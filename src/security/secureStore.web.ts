@@ -1,0 +1,30 @@
+import { deviceKey } from '@/demo/device';
+
+const PREFIX = 'qalqan.web.';
+
+function store(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const memory = new Map<string, string>();
+
+export async function secureGet(key: string): Promise<string | null> {
+  const s = store();
+  return s ? s.getItem(PREFIX + deviceKey(key)) : (memory.get(key) ?? null);
+}
+
+export async function secureSet(key: string, value: string): Promise<void> {
+  const s = store();
+  if (s) s.setItem(PREFIX + deviceKey(key), value);
+  else memory.set(key, value);
+}
+
+export async function secureDelete(key: string): Promise<void> {
+  const s = store();
+  if (s) s.removeItem(PREFIX + deviceKey(key));
+  else memory.delete(key);
+}
