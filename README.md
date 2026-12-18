@@ -1,13 +1,34 @@
 # MONVEX — некастодиальный криптокошелёк (прототип)
 
+## Новая платформа (миграция, ветка `migration/monvex-platform`)
+
+| Часть | Папка | Стек | Проверки |
+| --- | --- | --- | --- |
+| Мобильное приложение | [`apps/mobile`](apps/mobile) | Flutter 3.50, Riverpod, go_router, Dio, flutter_secure_storage, local_auth | `flutter analyze` чисто, `flutter test` 91/91; сборки Android/iOS здесь не запускались |
+| API | [`apps/backend`](apps/backend) | FastAPI, Pydantic, SQLAlchemy 2, Alembic, PostgreSQL | pytest 110/110, ruff, mypy strict |
+| Сайт и веб-кабинет | [`apps/web`](apps/web) | Next.js 16 (статический экспорт) на том же API | tsc, ESLint, vitest 50/50, сборка |
+
+Документы новой платформы (на английском):
+- [`docs/MIGRATION_STATUS.md`](docs/MIGRATION_STATUS.md) — что сделано, что проверено, что не сделано, следующие шаги;
+- [`docs/FEATURE_MAPPING.md`](docs/FEATURE_MAPPING.md) — каждая функция Expo-версии и где она теперь;
+- [`docs/SECURITY.md`](docs/SECURITY.md) — модель безопасности и честный список ограничений;
+- [`docs/api/README.md`](docs/api/README.md) и [`docs/api/openapi.json`](docs/api/openapi.json) — API;
+- [`docs/NEW_ARCHITECTURE.md`](docs/NEW_ARCHITECTURE.md), [`docs/PROJECT_AUDIT.md`](docs/PROJECT_AUDIT.md), [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
+
+Пути деривации не менялись, поэтому кошелёк из Expo-версии восстанавливается во Flutter-приложении той же фразой с теми же адресами. PRODUCTION отключён везде.
+
+Ниже — описание прежней Expo-версии. Она остаётся рабочей, пока новое приложение не проверено на телефонах.
+
+## Expo-версия (прежняя)
+
 React Native + Expo SDK 58 + TypeScript (strict) + Expo Router.
 
 **Это не продукт для реальных денег.** Настоящие транзакции идут только в тестовых сетях (Ethereum Sepolia, TRON Nile, Bitcoin Testnet4), монеты в них ничего не стоят. Покупка, продажа и обмен работают только как демонстрация в режиме DEMO; для настоящих операций нужен лицензированный партнёр, и без него приложение показывает «Не подключено».
 
-Документы:
-- `docs/PROJECT_AUDIT.md` — аудит: что работает, что только в тестовой сети, что имитация, чего нет, план;
-- `docs/SECURITY.md` — модель угроз, текущие ограничения, что нужно до production;
-- `docs/BACKEND_ARCHITECTURE.md` и `docs/API_CONTRACT.md` — проект серверной части.
+Документы Expo-версии (перенесены в `docs/legacy/`):
+- `docs/legacy/PROJECT_AUDIT_expo_ru.md` — аудит: что работает, что только в тестовой сети, что имитация, чего нет, план;
+- `docs/legacy/SECURITY_expo_ru.md` — модель угроз, текущие ограничения, что нужно до production;
+- `docs/legacy/BACKEND_ARCHITECTURE_draft_ru.md` и `docs/legacy/API_CONTRACT_draft_ru.md` — первый проект серверной части.
 
 Название и схема ссылок задаются в `src/brand.ts` (`APP_NAME`, `APP_SCHEME`), оттуда же их читает `app.config.ts`.
 
@@ -90,7 +111,7 @@ npm run typecheck           # tsc --noEmit
 | `EXPO_PUBLIC_TRONGRID_KEY` | Ключ TronGrid (повышает лимиты Nile) | нет |
 | `EXPO_PUBLIC_COINGECKO_KEY` | Demo-ключ CoinGecko (если публичный API режет запросы) | нет |
 | `EXPO_PUBLIC_APP_MODE` | Режим по умолчанию: `DEMO` или `TESTNET`. `PRODUCTION` отклоняется | нет (TESTNET) |
-| `EXPO_PUBLIC_API_URL` | Адрес backend (`docs/API_CONTRACT.md`). Пусто — backend не используется | нет |
+| `EXPO_PUBLIC_API_URL` | Адрес backend (`docs/legacy/API_CONTRACT_draft_ru.md`). Пусто — backend не используется | нет |
 | `MONVEX_BUNDLE_ID` | Официальный reverse-domain идентификатор компании для iOS и Android. Пусто — заглушка `com.example.monvex` | для публикации |
 | `EXPO_PUBLIC_BUNDLE_ID_CONFIRMED` | `1`, когда владелец подтвердил, что `MONVEX_BUNDLE_ID` официальный | для публикации |
 
@@ -148,7 +169,7 @@ __tests__/      derive, validate, mnemonic, pin, amount, format, ramp, tron, i18
 
 ## Безопасность
 
-Подробно и с ограничениями — `docs/SECURITY.md`. Коротко:
+Подробно и с ограничениями — `docs/legacy/SECURITY_expo_ru.md` (новая платформа — `docs/SECURITY.md`). Коротко:
 
 
 - Сид-фраза создаётся `@scure/bip39` (256 бит энтропии, 24 слова, `crypto.getRandomValues` через `react-native-get-random-values`). Полифил импортируется первой строкой в `index.ts` (до загрузки ethers) и в `app/_layout.tsx`. Если безопасного генератора случайных чисел нет, приложение показывает ошибку и не даёт создать кошелёк.
@@ -188,14 +209,14 @@ __tests__/      derive, validate, mnemonic, pin, amount, format, ramp, tron, i18
 
 ## Что нужно усилить перед продакшеном
 
-- Шифрование фразы ключом, привязанным к биометрии и PIN (схема и причины, почему `requireAuthentication` нельзя включить просто так, — `docs/SECURITY.md`, раздел 5). Secure Enclave не подписывает secp256k1, поэтому подпись ETH/TRON/BTC внутри анклава невозможна.
+- Шифрование фразы ключом, привязанным к биометрии и PIN (схема и причины, почему `requireAuthentication` нельзя включить просто так, — `docs/legacy/SECURITY_expo_ru.md`, раздел 5). Secure Enclave не подписывает secp256k1, поэтому подпись ETH/TRON/BTC внутри анклава невозможна.
 - Внешний аудит безопасности кода и зависимостей.
 - Certificate pinning для RPC/API, собственные или выделенные узлы вместо публичных.
 - Обнаружение root/jailbreak, защита от отладки и подмены бандла.
 - Фиксация версий зависимостей (точные версии + lockfile), проверка целостности, SBOM.
 - Локальная сборка TRON-транзакций (без доверия к `createtransaction`), симуляция транзакций перед подписью.
 - Мониторинг ошибок без персональных данных, политика логирования.
-- Лицензированные партнёры для покупки, продажи и выплат (интерфейсы в `src/integrations/`), backend по `docs/BACKEND_ARCHITECTURE.md`.
+- Лицензированные партнёры для покупки, продажи и выплат (интерфейсы в `src/integrations/`), backend — теперь `apps/backend` (первый проект: `docs/legacy/BACKEND_ARCHITECTURE_draft_ru.md`).
 
 ## Сценарий показа (3–5 минут)
 

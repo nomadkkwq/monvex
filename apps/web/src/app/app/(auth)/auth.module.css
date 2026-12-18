@@ -1,0 +1,29 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 24px;
+  padding: 32px 16px;
+  background: radial-gradient(80% 50% at 50% 0%, rgb(255 91 55 / 0.12), transparent 70%);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.card {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 18px;
+}
+
+.title {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}

@@ -1,103 +1,191 @@
-# MONVEX — технический аудит проекта
+# MONVEX — Project Audit (pre-migration)
 
-Дата: 18.12.2026. Аудит сделан по исходному коду до изменений этого этапа (проект назывался Qalqan). Итог: это некастодиальный кошелёк-прототип с настоящей криптографией и настоящими транзакциями в тестовых сетях, а также с демо-режимом для показа. Это **не** платёжная система и не продукт для реальных денег.
+Audit date: 2026-12-18. Audited revision: `e983269` on `main` plus the uncommitted working-tree changes present at
+that time (`index.ts`, `public/demo.html`, `src/ui/webScrollbar.ts`). The previous Russian-language audit and
+security notes from the Expo stage are preserved in `docs/legacy/`.
 
-Обозначения: ✅ работает, 🧪 работает только в тестовой сети, 🎭 имитация, ⛔ отсутствует.
+Legend: ✅ works · 🧪 works on test networks only · 🎭 simulated (demo) · ⛔ missing.
 
-## 1. Что действительно работает
+## 1. Applications and packages
 
-| Область | Как реализовано | Где |
+The repository contained **one application**: an Expo SDK 58 / React Native 0.88 / TypeScript app using Expo Router.
+The same code base served three surfaces:
+
+| Surface | How it is produced | Purpose |
 |---|---|---|
-| ✅ Генерация сид-фразы | BIP39, 24 слова (256 бит энтропии), `@scure/bip39`, `crypto.getRandomValues` через `react-native-get-random-values` с проверкой наличия CSPRNG | `src/core/mnemonic.ts`, `src/core/random.ts` |
-| ✅ Проверка записи фразы | 4 случайных вопроса, при ошибке фраза пересоздаётся | `app/create/verify.tsx` |
-| ✅ Импорт 12/24 слов | Проверка словаря и контрольной суммы BIP39, подсказки слов | `app/import.tsx` |
-| ✅ Вывод ключей | BIP32 `@scure/bip32`: ETH `m/44'/60'/0'/0/0`, TRON `m/44'/195'/0'/0/0`, BTC `m/84'/1'/0'/0/0`; адреса сверены тестами | `src/core/derive.ts`, `__tests__/derive.test.ts` |
-| ✅ Хранение фразы на устройстве | `expo-secure-store` (Keychain / Android Keystore), `WHEN_UNLOCKED_THIS_DEVICE_ONLY` | `src/security/vault.ts` |
-| ✅ PIN | 6 цифр, scrypt (N=2^14, r=8, p=1) с солью 16 байт, сравнение за постоянное время, запрет слабых PIN, блокировка после 5 и 10 ошибок | `src/security/pin.ts` |
-| ✅ Биометрия (как шлюз интерфейса) | `expo-local-authentication`, без запасного кода устройства | `src/security/biometrics.ts` |
-| ✅ Автоблокировка, шторка в переключателе приложений, запрет скриншотов на экранах фразы | `AppState`, `expo-screen-capture` | `src/security/autolock.ts`, `src/ui/useSecureScreen.ts` |
-| ✅ Проверка адресов | Формат и контрольная сумма для ETH (EIP-55), TRON (Base58Check), BTC (bech32); предупреждение о похожем адресе | `src/core/validate.ts` |
-| ✅ Логирование без секретов | Логгер вычищает фразы и 64-символьные hex; вне `__DEV__` ничего не пишет; других `console.*` в коде нет | `src/security/logger.ts` |
-| ✅ Локализация | ru, en, zh, ar (RTL), 409 ключей, тест на полноту | `src/i18n` |
-| ✅ QR и платёжные ссылки | Генерация запроса суммы, разбор `ethereum:` (EIP-681), `tron:`, `bitcoin:`, своих ссылок, с проверкой адреса | `src/core/payment.ts` |
-| ✅ Адресная книга, журнал безопасности, уведомления в приложении | Локально на устройстве | `src/store/*` |
+| iOS / Android app | Expo (Expo Go or dev build) | The non-custodial wallet |
+| Web build of the app | `react-native-web` through `expo export --platform web` | Testing the wallet on a laptop; `/?single=1` |
+| Two-phone demo page | `public/demo.html`, two `<iframe>`s of the web build (`/?device=a`, `/?device=b`) | Sales/demo presentation |
 
-## 2. Что работает только в тестовой сети
+There was **no backend**, **no marketing website**, **no merchant dashboard** and **no admin dashboard**. The backend
+existed only as a design (`docs/legacy/BACKEND_ARCHITECTURE_draft_ru.md`, NestJS) and an API draft.
 
-| Область | Детали |
+## 2. Directory map
+
+| Path | Content |
 |---|---|
-| 🧪 Балансы | Ethereum Sepolia (JSON-RPC с запасными узлами), TRON Nile (TronGrid), TRC-20 USDT (`balanceOf`), Bitcoin Testnet4 (mempool.space, только чтение) |
-| 🧪 Отправка ETH | EIP-1559, подпись локально через `ethers` v6, оценка газа и комиссии |
-| 🧪 Отправка TRX и USDT TRC-20 | Неподписанная транзакция от TronGrid **проверяется перед подписью** (получатель, сумма, контракт, лимит комиссии, срок) — `src/core/chains/tronTx.ts` |
-| 🧪 История | Etherscan V2 или Blockscout, TronGrid v1, mempool.space |
-| 🧪 Курсы | CoinGecko (курсы основной сети, используются как оценка) |
+| `app/` | 34 Expo Router screens (see §3) |
+| `src/core/` | Mnemonic (BIP39), derivation (BIP32/44/84), address validation, amounts, payment links, chain clients (`eth`, `tron`, `tronTx`, `btc`) |
+| `src/security/` | Vault (SecureStore), PIN (scrypt), biometrics gate, auto-lock, redacting logger, onboarding draft |
+| `src/services/` | Prices (CoinGecko), FX formatting, balances, history, portfolio chart, incoming-tx watcher, demo on/off-ramp, swap quote |
+| `src/store/` | Zustand stores: settings, wallet (no secrets), session, send draft, contacts, notifications, security log |
+| `src/env/` | DEMO / TESTNET / PRODUCTION modes, production blockers, legacy (Qalqan → MONVEX) storage migration |
+| `src/integrations/` | Provider interfaces (on/off-ramp, wallet pay, swap, FX, merchant QR, bank, push) + `NOT_CONFIGURED` proxy |
+| `src/demo/` | Per-iframe device storage, simulated ledger shared through `localStorage` |
+| `src/i18n/` | `en`, `ru`, `zh`, `ar` (RTL); 450 keys each |
+| `src/ui/` | Theme (graphite + `#FF5B37` accent, Inter), 25 components, motion helpers, PIN sheet, toast |
+| `public/` | `demo.html`, Inter font files |
+| `assets/` | App icons, splash, Inter TTF (OFL) |
+| `__tests__/` | 17 Jest suites |
 
-Настоящие транзакции в тестовых сетях из среды разработки не отправлялись: исходящий доступ к Sepolia, Nile и CoinGecko в ней закрыт. Проверка — по чек-листу на устройстве.
+## 3. Screen inventory (Expo Router)
 
-## 3. Что является имитацией
-
-| Область | Как устроено |
+| Route | Screen |
 |---|---|
-| 🎭 Покупка и продажа | Расчёт котировки (комиссия 2,5%, лимиты, срок котировки), но платежа нет. На демо-балансе монеты зачисляются в локальный реестр |
-| 🎭 Обмен (swap) | По текущему курсу с комиссией 0,5%, только в локальном реестре |
-| 🎭 Демо-баланс и переводы между двумя «телефонами» | Общий реестр в `localStorage` браузера; хэши транзакций случайные |
-| 🎭 Демо-курсы и демо-график | Если CoinGecko недоступен в демо-режиме, используются заданные курсы и сгенерированная кривая |
-| 🎭 USDT ERC-20 | Есть только на демо-балансе: официального USDT в Sepolia нет |
+| `index` | Boot redirect |
+| `welcome` | Onboarding / landing (create or import) |
+| `create/warning` | Three safety acknowledgements before showing the phrase |
+| `create/seed` | 24-word phrase display (screenshots blocked) |
+| `create/verify` | Verification quiz (4 questions; phrase regenerated on first mistake) |
+| `import` | Import 12/24 words with word suggestions and checksum validation |
+| `pin/set`, `pin/confirm` | 6-digit PIN with weak-PIN rejection |
+| `biometrics` | Optional biometric unlock opt-in |
+| `unlock` | PIN / biometric unlock, lockout countdown, "forgot PIN" reset |
+| `(tabs)/index` | Dashboard: total or per-asset balance, 24 h change, chart (1D/1W/1M/1Y), actions, assets, recent tx, notifications bell, scanner |
+| `(tabs)/history` | Transaction history with type and asset filters |
+| `(tabs)/analytics` | Inflow / outflow / fees / counts, cash-flow bars, allocation donut |
+| `(tabs)/settings` | Settings hub |
+| `asset/[id]` | Asset details: balance, price chart, address, tx list |
+| `receive/index`, `receive/[id]` | Asset/network picker, QR + address, amount request link |
+| `send/index`, `send/[id]`, `send/confirm`, `send/result` | Asset picker, form (address, amount, max, contacts, lookalike warning), confirmation with fee, result with status polling |
+| `scan` | Camera QR scanner + paste field |
+| `swap` | Swap (DEMO simulated; NOT_CONFIGURED otherwise) |
+| `buy`, `sell` | Buy / sell (DEMO simulated; NOT_CONFIGURED otherwise) |
+| `notifications` | In-app notification centre |
+| `contacts/index`, `contacts/edit` | Address book |
+| `security` | Security level checklist, biometrics, auto-lock, PIN change, hide balances, device + security log |
+| `settings/mode` | DEMO / TESTNET / PRODUCTION (blocked, lists missing conditions) |
+| `settings/pin` | Change PIN |
+| `settings/seed` | Reveal recovery phrase (PIN-gated, screenshots blocked) |
 
-## 4. Что отсутствует
+Language, currency and theme selection live inside the settings hub as sheets.
 
-- ⛔ Backend: пользователи, аутентификация, заявки, вебхуки, аудит операций, мониторинг.
-- ⛔ Лицензированные партнёры: покупка и продажа за фиат, Apple Pay и Google Pay, банковские платежи, KYC/AML.
-- ⛔ Настоящий обменник (DEX-агрегатор или партнёр).
-- ⛔ Основные сети (mainnet) и их конфигурация.
-- ⛔ Push-уведомления (сейчас только уведомления внутри приложения).
-- ⛔ Отправка BTC (только чтение).
-- ⛔ Несколько аккаунтов на одну фразу, пользовательские токены, NFT, WalletConnect.
-- ⛔ Аппаратная привязка ключа к биометрии (см. `docs/SECURITY.md`).
-- ⛔ Внешний аудит безопасности, юридическое заключение.
+## 4. Navigation structure
 
-## 5. Архитектурные проблемы (до этого этапа)
+Stack navigator (`app/_layout.tsx`) with a route guard: no wallet → `welcome`; wallet but locked → `unlock`;
+unlocked on onboarding routes → `(tabs)`. Tabs: Home, History, Analytics, Settings. `scan` is a modal.
+The whole shell is re-mounted (`key={mode}`) when the app mode changes, and the React Query cache is cleared so demo
+and testnet data never mix.
 
-1. **Режим выбирался по URL.** Демо-баланс включался параметром `?device=` на веб-странице; финансовое окружение не было отделено от «симулятора телефонов». На телефоне демо-режим включить было нельзя.
-2. **Демо и реальные сценарии смешаны.** В тестовой сети экраны покупки и продажи показывали «демо-оплату»; нет явного состояния «не подключено».
-3. **Нет интерфейсов интеграций.** Только `RampProvider` для демо; для swap, Apple/Google Pay, банков, merchant-QR, push абстракций нет.
-4. **Модульные константы окружения** (`DEMO_LEDGER`, `ASSETS`) вычисляются при загрузке модуля — смена режима требует перезапуска.
-5. **Смешанный бренд**: Qalqan / qalqan-wallet-demo в коде, ключах хранилища, ссылках `qalqan:pay`.
-6. **Bundle ID** `com.company.wallet` выглядит как настоящий, но им не является.
-7. Нет конфигурации основных сетей и проверок готовности к production.
-8. Синтетический график мог показываться и вне демо-режима (если CoinGecko недоступен).
+## 5. Reusable UI components
 
-## 6. Потенциальные уязвимости (подробно — `docs/SECURITY.md`)
+`AssetIcon`, `AssetRow`, `Banner`, `BarChart`, `Button`, `Card`, `Checkbox`, `Donut`, `Field`, `Glass`, `IconButton`,
+`LineChart`, `ListRow`, `Logo`, `PinPad`, `Screen`, `Section`, `SeedGrid`, `Segmented`, `Sheet`, `Skeleton`,
+`TestnetBanner`, `Toast`, `Toggle`, `Txt`, plus `AssetPicker`, `PinVerify`, `ResetWalletSheet`, `TxList`, `Demo`,
+`NotConfigured`. Motion helpers: `Appear`, `CountText`, spring presets; all respect "reduce motion".
 
-| Риск | Серьёзность |
+## 6. Blockchain integrations
+
+| Chain | Network | Read | Write | Notes |
+|---|---|---|---|---|
+| Ethereum | Sepolia (11155111) | ✅🧪 balance, receipts, history (Etherscan V2 / Blockscout) | ✅🧪 EIP-1559 signed locally with `ethers` | Multiple public RPC fallbacks |
+| TRON | Nile | ✅🧪 TRX + TRC-20 USDT balances, history (TronGrid) | ✅🧪 TRX, USDT TRC-20 | Unsigned tx from TronGrid is **decoded and verified** (owner, recipient, amount, contract, `transfer` data, fee limit, expiry, `sha256(raw)==txID`) before local signing |
+| Bitcoin | Testnet4 | ✅🧪 balance + history (mempool.space) | ⛔ sending disabled ("Soon") | BIP84 P2WPKH |
+| USDT ERC-20 | Sepolia | 🎭 demo ledger only | 🎭 | No official USDT on Sepolia |
+
+Derivation: ETH `m/44'/60'/0'/0/0`, TRON `m/44'/195'/0'/0/0`, BTC testnet `m/84'/1'/0'/0/0` (BIP84), verified with
+public test vectors (`abandon … about`). **These paths must not change** — the Flutter app reuses them.
+
+## 7. Demo implementations
+
+| Feature | Behaviour |
 |---|---|
-| PIN и биометрия не шифруют фразу: это проверка в интерфейсе. Фраза лежит в Keychain/Keystore в открытом виде для процесса приложения. На взломанном устройстве или при доступе к процессу шлюз обходится | Высокая для production |
-| Веб-версия хранит фразу в `localStorage` без шифрования | Высокая (веб — только для тестов) |
-| Счётчик блокировки PIN использует системные часы: перевод часов сокращает ожидание | Средняя |
-| На iOS элементы Keychain переживают удаление приложения: после переустановки кошелёк «восстанавливается» со старым PIN | Средняя (нужно решение владельца продукта) |
-| Строки с фразой и ключ в `ethers.Wallet` нельзя затереть в памяти JS | Низкая–средняя |
-| Нет ограничения попыток после 10 ошибок PIN (только ожидание 15 минут) | Низкая |
-| Шторка от скриншотов на Android только на экранах фразы | Низкая |
+| 🎭 Demo ledger | Balances and transfers in `localStorage` / `AsyncStorage`, random tx hashes, 2.5 s fake confirmation |
+| 🎭 Buy / sell | Quote (2.5 % provider fee, limits, 30 s TTL), no payment; credits demo ledger |
+| 🎭 Swap | Price-based quote, 0.5 % fee, demo ledger only |
+| 🎭 Demo prices / chart | Synthetic series only when CoinGecko is unavailable **and** mode is DEMO (labelled) |
+| 🎭 Two-phone page | Animated coin flight between iframes, shared ledger |
 
-## 7. Что нужно для полноценного продукта
+Demo operations are gated by `isDemo()` and carry a permanent "DEMO BALANCE · NO BLOCKCHAIN" banner. Outside DEMO the
+integrations return `NOT_CONFIGURED`.
 
-1. Backend по `docs/BACKEND_ARCHITECTURE.md` и контракт `docs/API_CONTRACT.md`.
-2. Лицензированные партнёры для фиатных операций, KYC/AML, договор и юридическое заключение для ОАЭ (VARA / CBUAE) — решение владельца продукта.
-3. Шифрование фразы ключом, привязанным к PIN и биометрии (Keychain с `biometryCurrentSet` / Android Keystore с подтверждением пользователя) с продуманным восстановлением.
-4. Конфигурация mainnet, независимые RPC с SLA, мониторинг.
-5. Push через APNs/FCM.
-6. Внешний аудит безопасности и пентест.
+## 8. Security-related functionality
 
-## 8. Приоритетный план (этот этап)
+✅ BIP39 24-word generation with CSPRNG check · ✅ phrase only in `expo-secure-store`
+(`WHEN_UNLOCKED_THIS_DEVICE_ONLY`) · ✅ keys derived per signature and wiped · ✅ PIN = scrypt(N=2^14,r=8,p=1) with
+constant-time compare and lockouts (5 → 1 min, 10 → 15 min) · ✅ biometric UI gate · ✅ auto-lock + app-switcher
+cover · ✅ screenshot blocking on phrase screens · ✅ address checksum validation, wrong-network detection,
+address-poisoning (lookalike) warning · ✅ redacting logger, no `console.*` · ✅ PRODUCTION mode blocked by
+`productionBlockers()`.
 
-| # | Что | Почему первым |
-|---|---|---|
-| 1 | Режимы DEMO / TESTNET / PRODUCTION с централизованной конфигурацией; PRODUCTION заблокирован | Чтобы демо-функции нельзя было принять за реальные |
-| 2 | Демо-операции только в DEMO; в TESTNET — состояние «не подключено» | То же |
-| 3 | Ребрендинг в MONVEX с миграцией ключей хранилища | Без потери созданных тестовых кошельков |
-| 4 | Интерфейсы интеграций со статусом `NOT_CONFIGURED` | Готовая точка подключения партнёров |
-| 5 | Документы: безопасность, backend, контракт API | Основа следующего этапа |
-| 6 | Доводка экранов: состояния загрузки, ошибок, пустых данных, RTL | Качество интерфейса |
-| 7 | Тесты на новые функции | Не ломать существующее |
+Known weaknesses (carried into `docs/SECURITY.md`):
 
-Что сделано по этому плану, перечислено в разделе «Изменения этапа» в `README.md`.
+| Risk | Severity |
+|---|---|
+| PIN/biometrics do not encrypt the phrase; any code in-process can read it | High for production |
+| Web build stores the phrase in `localStorage` in plain text | High (web is test-only) |
+| API keys for Etherscan / TronGrid / CoinGecko are `EXPO_PUBLIC_*` → shipped inside the client bundle | Medium |
+| PIN lockout uses wall-clock time | Medium |
+| iOS Keychain survives reinstall | Medium (product decision) |
+| JS strings holding the phrase cannot be wiped | Low–medium |
+
+## 9. Existing web functionality
+
+The web surface is **a web build of the mobile app** plus **a demo page**. It is not a public website, merchant
+dashboard or admin dashboard.
+
+Routes that existed: `/` (redirects to `/demo.html` unless `?single=1` or `?device=`), `/demo.html`, `/?single=1`,
+and every Expo Router route rendered client-side (`/welcome`, `/send/...`, …).
+
+### Baseline performance (measured, not estimated)
+
+Measured on 2026-12-18 with Lighthouse 12.8.2, Chrome 159 headless, against `expo export --platform web` served by
+Python's `http.server` on `127.0.0.1` (no compression — same server is used for the "after" measurement).
+Single app: median of 3 runs; demo page: 1 run.
+
+| Page | Preset | Perf | LCP | FCP | TBT | CLS | Transfer |
+|---|---|---|---|---|---|---|---|
+| `/?single=1` | desktop | 66 | 5.1 s | 1.7 s | 28 ms | 0.006 | 5,459 KB |
+| `/?single=1` | mobile | 44 | 30.9 s | 10.1 s | 488 ms | 0.010 | 5,459 KB |
+| `/` (two-phone demo) | desktop | 57 | 5.7 s | 3.2 s | 120 ms | 0.008 | 6,491 KB |
+| `/` (two-phone demo) | mobile | 30 | 26.3 s | 11.9 s | 1,438 ms | 0.026 | 6,485 KB |
+
+Bottlenecks found:
+
+1. **Bundle size.** `__common` chunk 2.65 MB (707 KB gzip) + entry 1.15 MB. It contains `react-native-web`,
+   Reanimated + worklets, `ethers` (full), `@scure/btc-signer`, i18n for 4 languages and every shared component.
+2. **Everything renders client-side**; the first meaningful paint needs the whole bundle, fonts and i18n.
+3. **The landing URL `/` loads the bundle twice** (two iframes) after a `location.replace` redirect.
+4. **Fonts are TTF** (≈ 300 KB each, 4 weights) and block text rendering on the app.
+5. **Demo page backdrop** animates three 380–620 px `filter: blur(90px)` layers continuously — expensive on GPUs of
+   low-end devices.
+6. No SEO metadata for public pages (there were none), `lang="ru"` hard-coded on the demo page.
+
+## 10. Dependency audit
+
+Packages with no direct import (all are framework peers and **are needed** by Expo): `@expo/metro-runtime`,
+`expo-linking`, `expo-system-ui`, `react-dom`, `react-native-screens`, `react-native-web`, `react-native-worklets`.
+No dead application dependency was found. Heavy dependencies: `ethers` (used only for EIP-1559 signing / RPC) and
+`react-native-reanimated`.
+
+## 11. Duplicated code
+
+- Address equality / lookalike logic duplicated in `src/core/validate.ts` and `src/store/contacts.ts`.
+- Theme colours duplicated between `src/ui/theme.ts` and CSS variables in `public/demo.html`.
+- Scrollbar CSS duplicated between `public/demo.html` and `src/ui/webScrollbar.ts` (uncommitted change).
+- Fonts duplicated in `assets/fonts` and `public/fonts`.
+
+## 12. Tests at audit time
+
+`npm test`: 17 suites, **116 tests passed**; `tsc --noEmit`: clean (executed 2026-12-18 on this machine).
+
+## 13. Conclusions that drive the migration
+
+1. The crypto core is sound and test-vector-backed; the Flutter port must reproduce **byte-identical** addresses and
+   signatures (cross-checked against the TypeScript implementation).
+2. Chain API keys must move server-side (FastAPI), clients must not ship secrets.
+3. The browser must stop holding recovery phrases: the new web app is a companion dashboard (account, watch-only
+   portfolio, payment requests, merchant console, notifications) — signing stays on the phone.
+4. Demo / testnet / production separation must exist on the server too (records carry `mode`; demo records are never
+   `confirmed`).
+5. The legacy Expo app stays runnable until the Flutter app is verified on devices (it also powers the two-phone demo).

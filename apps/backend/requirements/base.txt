@@ -1,0 +1,19 @@
+# Runtime dependencies (pinned to the versions the test suite was executed with on 2026-12-18).
+fastapi==0.168.3
+starlette==1.10.0
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+email-validator==2.4.0
+SQLAlchemy[asyncio]==2.1.10
+asyncpg==0.32.0
+alembic==1.20.1
+httpx==0.29.0
+PyJWT==2.15.1
+argon2-cffi==25.1.0
+# Ethereum reads (receipts, balances) and EIP-191 signature recovery. Never used for custody or signing.
+web3==8.0.0
+eth-account==0.14.0
+eth-keys==0.8.0
+# Optional: only used when MONVEX_REDIS_URL is set (shared rate limits / caches across instances).
+redis==8.2.1

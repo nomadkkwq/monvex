@@ -1,0 +1,50 @@
+{
+  "generatedBy": "tools/vectors/generate.mjs",
+  "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+  "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+  "eth": {
+    "path": "m/44'/60'/0'/0/0",
+    "privateKey": "1ab42cc412b618bdea3a599e3c9bae199ebf030895b039e9db1e30dafb12b727",
+    "address": "0x9858EfFD232B4033E47d90003D41EC34EcaEda94"
+  },
+  "tron": {
+    "path": "m/44'/195'/0'/0/0",
+    "privateKey": "b5a4cea271ff424d7c31dc12a3e43e401df7a40d7412a15750f3f0b6b5449a28",
+    "address": "TUEZSdKsoDHQMeZwihtdoBiN46zxhGWYdH"
+  },
+  "btcTestnet": {
+    "path": "m/84'/1'/0'/0/0",
+    "address": "tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl"
+  },
+  "btcMainnet": {
+    "path": "m/84'/0'/0'/0/0",
+    "address": "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"
+  },
+  "ethTransaction": {
+    "type": 2,
+    "chainId": 11155111,
+    "nonce": 7,
+    "to": "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed",
+    "value": "1234567890000000",
+    "gasLimit": "21000",
+    "maxFeePerGas": "30000000000",
+    "maxPriorityFeePerGas": "1500000000",
+    "data": "0x",
+    "signed": "0x02f87583aa36a7078459682f008506fc23ac00825208945aaeb6053f3e94c9b9a09f33669435e7ef1beaed870462d53c88d88080c001a03c457370cc761d11d202c374ad43336a4e4d0127c1cca69c99d9ecfc9da568b6a04b0cd1fcedec5c2bc39abf949c21520ba8e300572eb0717b71b03e5f67388c83",
+    "hash": "0x77d523114421288d63efa425015ea237ea95ee9553639d94b8cd1b2f976fa5d7"
+  },
+  "tronSignature": {
+    "txId": "5623eeaee5b428ab71bae8710dbae8fa9101d25a4fe28564a354da808a3c5f75",
+    "signature": "6bece02b18d118217ba15dce8d16cab23cac1944f0c5935e015d5c869595a2096f3ef18def5f993445234a6e9ad1303f54d4a339fe5313e3fe309bd12d93aaf11c"
+  },
+  "personalSign": {
+    "message": "MONVEX address ownership\nnonce: 00112233",
+    "messageHash": "0xc68a64b3c45b077ec93e597cb849ac798038fd0f9bb3c9bb682aaaaa9a53db53",
+    "signature": "0xc2a0c52adfcf1318b37ff46c4627f020250366831a4906e596fa0c333c4976b45f33e63aa8532e8c88ef55370d4b31ad0fa6aa1480bed624536da803d55a75021c"
+  },
+  "pinKdf": {
+    "pin": "483915",
+    "salt": "000102030405060708090a0b0c0d0e0f",
+    "key": "e44fb8d43622d984539009057ca12d958fcad0e27c11c68060374a6be576c6d7"
+  }
+}
