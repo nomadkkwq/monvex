@@ -10,6 +10,8 @@ import '../core/chain/models.dart';
 import '../core/errors.dart';
 import '../l10n/app_localizations.dart';
 import '../state/core_providers.dart';
+import '../state/wallet_state.dart';
+import 'motion.dart';
 import 'theme.dart';
 
 extension L10nContext on BuildContext {
@@ -35,49 +37,316 @@ class ModeBanner extends ConsumerWidget {
       label: text,
       child: Container(
         width: double.infinity,
-        color: color.withValues(alpha: 0.14),
+        color: color.withValues(alpha: 0.12),
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: color,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
-          ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
+/// Coin mark. Tokens carry the mark of their network in the corner: USDT exists on several networks, and
+/// sending to the wrong one loses it.
 class AssetAvatar extends StatelessWidget {
-  const AssetAvatar(this.asset, {super.key, this.size = 40});
+  const AssetAvatar(this.asset, {super.key, this.size = 42});
   final AssetInfo asset;
   final double size;
 
+  static Color _chainColor(Chain c) => switch (c) {
+    Chain.eth => const Color(0xFF627EEA),
+    Chain.tron => const Color(0xFFFF4B4B),
+    Chain.btc => const Color(0xFFF7931A),
+  };
+
   @override
   Widget build(BuildContext context) {
+    final color = asset.color;
+    final badge = size * 0.42;
     return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: asset.color.withValues(alpha: 0.18),
-          shape: BoxShape.circle,
-          border: Border.all(color: asset.color.withValues(alpha: 0.5)),
-        ),
-        child: Text(
-          asset.symbol.substring(0, 1),
-          style: TextStyle(
-            color: asset.color,
-            fontWeight: FontWeight.w800,
-            fontSize: size * 0.42,
-          ),
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [
+                    Color.alphaBlend(
+                      color.withValues(alpha: 0.38),
+                      MvxColors.surface2,
+                    ),
+                    Color.alphaBlend(
+                      color.withValues(alpha: 0.16),
+                      MvxColors.surface2,
+                    ),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(color: color.withValues(alpha: 0.45)),
+              ),
+              child: CustomPaint(
+                size: Size.square(size * 0.5),
+                painter: _CoinGlyph(asset.native ? asset.chain : null),
+              ),
+            ),
+            if (!asset.native)
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  width: badge,
+                  height: badge,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _chainColor(asset.chain),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: MvxColors.surface, width: 2),
+                  ),
+                  child: CustomPaint(
+                    size: Size.square(badge * 0.5),
+                    painter: _CoinGlyph(asset.chain),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// Simple geometric marks, drawn instead of shipping other companies' logos. Null draws the dollar token.
+class _CoinGlyph extends CustomPainter {
+  const _CoinGlyph(this.chain);
+  final Chain? chain;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final stroke = Paint()
+      ..color = MvxColors.text
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.1
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    Offset p(double x, double y) => Offset(x * s, y * s);
+    Path poly(List<Offset> pts) => Path()..addPolygon(pts, true);
+    switch (chain) {
+      case Chain.eth:
+        canvas
+          ..drawPath(
+            poly([p(.5, 0), p(.82, .5), p(.5, .7), p(.18, .5)]),
+            stroke,
+          )
+          ..drawPath(
+            Path()..addPolygon([p(.18, .68), p(.5, 1), p(.82, .68)], false),
+            stroke,
+          );
+      case Chain.tron:
+        canvas
+          ..drawPath(
+            poly([p(.05, .1), p(.72, .22), p(.95, .42), p(.45, .97)]),
+            stroke,
+          )
+          ..drawLine(p(.72, .22), p(.45, .97), stroke)
+          ..drawLine(p(.05, .1), p(.6, .5), stroke);
+      case Chain.btc:
+        canvas
+          ..drawPath(
+            Path()
+              ..moveTo(.28 * s, .14 * s)
+              ..lineTo(.58 * s, .14 * s)
+              ..cubicTo(.86 * s, .14 * s, .86 * s, .48 * s, .58 * s, .48 * s)
+              ..lineTo(.28 * s, .48 * s)
+              ..moveTo(.58 * s, .48 * s)
+              ..cubicTo(.94 * s, .48 * s, .94 * s, .86 * s, .6 * s, .86 * s)
+              ..lineTo(.28 * s, .86 * s)
+              ..close(),
+            stroke,
+          )
+          ..drawLine(p(.28, .14), p(.28, .86), stroke)
+          ..drawLine(p(.46, 0), p(.46, .14), stroke)
+          ..drawLine(p(.46, .86), p(.46, 1), stroke);
+      case null:
+        canvas
+          ..drawLine(p(.14, .12), p(.86, .12), stroke)
+          ..drawLine(p(.5, .12), p(.5, .98), stroke)
+          ..drawOval(Rect.fromLTRB(0, .34 * s, s, .62 * s), stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CoinGlyph old) => old.chain != chain;
+}
+
+/// Raised container used for grouped content.
+class MvxCard extends StatelessWidget {
+  const MvxCard({super.key, required this.child, this.padding});
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: MvxDecor.card,
+    child: Material(
+      type: MaterialType.transparency,
+      borderRadius: BorderRadius.circular(MvxRadius.card),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+    ),
+  );
+}
+
+/// Rows in one card, separated by hairlines.
+class MvxGroup extends StatelessWidget {
+  const MvxGroup({super.key, required this.children, this.indent = 70});
+  final List<Widget> children;
+
+  /// Where the hairlines start, so that they line up with the row titles.
+  final double indent;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: MvxSpace.lg),
+    child: MvxCard(
+      child: Column(
+        children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0)
+              Padding(
+                padding: EdgeInsetsDirectional.only(start: indent),
+                child: const Divider(height: 1),
+              ),
+            child,
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+/// Icon on a rounded tile, used at the start of rows.
+class IconTile extends StatelessWidget {
+  const IconTile(this.icon, {super.key, this.color, this.size = 38});
+  final IconData icon;
+  final Color? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: (color ?? MvxColors.text).withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(MvxRadius.small),
+    ),
+    child: Icon(icon, size: size * 0.52, color: color ?? MvxColors.text),
+  );
+}
+
+/// Tells that amounts on the screen are old, and offers to try again.
+class NetworkBanner extends ConsumerWidget {
+  const NetworkBanner({super.key, required this.onRetry});
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final status = ref.watch(networkStatusProvider);
+    final known = ref.watch(
+      balancesProvider.select(
+        (b) => (b.value ?? const []).any((x) => x.amount != null),
+      ),
+    );
+    final connecting = status == NetworkStatus.connecting;
+    return AnimatedSize(
+      duration: MvxMotion.of(context, MvxMotion.base),
+      curve: MvxMotion.enter,
+      alignment: Alignment.topCenter,
+      child: status == NetworkStatus.online
+          ? const SizedBox(width: double.infinity)
+          : Semantics(
+              liveRegion: true,
+              container: true,
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(
+                  MvxSpace.lg,
+                  MvxSpace.sm,
+                  MvxSpace.lg,
+                  0,
+                ),
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 6, 6),
+                decoration: BoxDecoration(
+                  color: MvxColors.warning.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(MvxRadius.control),
+                  border: Border.all(
+                    color: MvxColors.warning.withValues(alpha: 0.30),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 20,
+                      child: connecting
+                          ? const Padding(
+                              padding: EdgeInsets.all(2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: MvxColors.warning,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.cloud_off_rounded,
+                              size: 20,
+                              color: MvxColors.warning,
+                            ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        connecting
+                            ? l.commonConnecting
+                            : known
+                            ? l.homeOffline
+                            : l.homeOfflineNoData,
+                        style: const TextStyle(fontSize: 13, height: 1.35),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: connecting ? null : onRetry,
+                      child: Text(l.commonRetry),
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 }
@@ -181,7 +450,11 @@ class InfoRow extends StatelessWidget {
             child: SelectableText(
               value,
               textAlign: TextAlign.end,
-              style: TextStyle(color: valueColor, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                color: valueColor,
+                fontWeight: FontWeight.w500,
+                fontFeatures: tabularFigures,
+              ),
             ),
           ),
           if (copy)
@@ -347,7 +620,11 @@ class ErrorPanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cloud_off_rounded, color: MvxColors.muted, size: 32),
+          const IconTile(
+            Icons.cloud_off_rounded,
+            size: 56,
+            color: MvxColors.muted,
+          ),
           const SizedBox(height: 12),
           Text(describeError(l, error), textAlign: TextAlign.center),
           if (onRetry != null) ...[
@@ -380,8 +657,8 @@ class EmptyPanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 40, color: MvxColors.subtle),
-          const SizedBox(height: 12),
+          IconTile(icon, size: 64, color: MvxColors.muted),
+          const SizedBox(height: 16),
           Text(
             title,
             textAlign: TextAlign.center,
@@ -414,20 +691,178 @@ class StatusPill extends StatelessWidget {
       TxStatus.confirmed => (MvxColors.success, l.historyStatusConfirmed),
       TxStatus.failed => (MvxColors.danger, l.historyStatusFailed),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    return AnimatedContainer(
+      duration: MvxMotion.of(context, MvxMotion.base),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(99),
       ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            switch (status) {
+              TxStatus.pending => Icons.schedule_rounded,
+              TxStatus.confirmed => Icons.check_rounded,
+              TxStatus.failed => Icons.close_rounded,
+            },
+            size: 13,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// How far a transfer has got: sent, in a block, confirmed. Each step is filled only when the network said so.
+class TxProgress extends StatelessWidget {
+  const TxProgress({
+    super.key,
+    required this.status,
+    this.confirmations,
+    this.required,
+    this.uncertain = false,
+  });
+  final TxStatus status;
+  final int? confirmations;
+  final int? required;
+
+  /// It is not known whether the network received the transaction.
+  final bool uncertain;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final failed = status == TxStatus.failed;
+    final confirmed = status == TxStatus.confirmed;
+    final included = confirmed || (confirmations ?? 0) > 0;
+    final steps = <(String, bool, bool)>[
+      (
+        uncertain && !included ? l.txUncertain : l.txStepSent,
+        !uncertain || included,
+        false,
+      ),
+      if (failed)
+        (l.txStepFailed, true, true)
+      else ...[
+        (l.txStepIncluded, included, false),
+        (
+          confirmed || confirmations == null || required == null
+              ? l.txStepConfirmed
+              : '${l.txStepConfirmed} · $confirmations/$required',
+          confirmed,
+          false,
+        ),
+      ],
+    ];
+    final current = failed ? -1 : steps.indexWhere((s) => !s.$2);
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Column(
+        children: [
+          for (final (i, (text, done, bad)) in steps.indexed)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 24,
+                    child: Column(
+                      children: [
+                        _StepDot(done: done, bad: bad, active: i == current),
+                        if (i < steps.length - 1)
+                          Expanded(
+                            child: AnimatedContainer(
+                              duration: MvxMotion.of(context, MvxMotion.slow),
+                              width: 2,
+                              color: steps[i + 1].$2
+                                  ? (steps[i + 1].$3
+                                        ? MvxColors.danger
+                                        : MvxColors.success)
+                                  : MvxColors.surface3,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: 2,
+                        bottom: i < steps.length - 1 ? 18 : 2,
+                      ),
+                      child: Text(
+                        text,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w500,
+                          color: bad
+                              ? MvxColors.danger
+                              : done || i == current
+                              ? MvxColors.text
+                              : MvxColors.subtle,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepDot extends StatelessWidget {
+  const _StepDot({required this.done, required this.bad, required this.active});
+  final bool done;
+  final bool bad;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = bad ? MvxColors.danger : MvxColors.success;
+    if (active) {
+      return const SizedBox.square(
+        dimension: 24,
+        child: Padding(
+          padding: EdgeInsets.all(3),
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: MvxColors.warning,
+          ),
+        ),
+      );
+    }
+    return AnimatedContainer(
+      duration: MvxMotion.of(context, MvxMotion.base),
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done ? color.withValues(alpha: 0.18) : const Color(0x00FFFFFF),
+        border: Border.all(color: done ? color : MvxColors.surface3),
+      ),
+      child: done
+          ? Icon(
+              bad ? Icons.close_rounded : Icons.check_rounded,
+              size: 14,
+              color: color,
+            )
+          : null,
     );
   }
 }

@@ -19,6 +19,7 @@ import '../../state/core_providers.dart';
 import '../../state/wallet_state.dart';
 import '../../ui/common.dart';
 import '../../ui/format.dart';
+import '../../ui/motion.dart';
 import '../../ui/pin_pad.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
@@ -63,12 +64,15 @@ class SettingsScreen extends ConsumerWidget {
       VoidCallback? onTap,
       Color? color,
     }) => ListTile(
-      leading: Icon(icon, color: color),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      leading: IconTile(icon, color: color),
       title: Text(title, style: TextStyle(color: color)),
       subtitle: value == null
           ? null
           : Text(value, style: const TextStyle(color: MvxColors.muted)),
-      trailing: onTap == null ? null : const Icon(Icons.chevron_right_rounded),
+      trailing: onTap == null
+          ? null
+          : const Icon(Icons.chevron_right_rounded, color: MvxColors.subtle),
       onTap: onTap,
     );
     return Scaffold(
@@ -76,64 +80,76 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
-          tile(
-            Icons.account_circle_outlined,
-            l.settingsProfile,
-            value: user?.email ?? l.settingsAccountHint,
-            onTap: () => context.push('/settings/account'),
+          MvxGroup(
+            children: [
+              tile(
+                Icons.account_circle_outlined,
+                l.settingsProfile,
+                value: user?.email ?? l.settingsAccountHint,
+                onTap: () => context.push('/settings/account'),
+              ),
+            ],
           ),
           SectionTitle(l.settingsGeneral),
-          tile(
-            Icons.payments_outlined,
-            l.settingsCurrency,
-            value: '${settings.fiat.code} · ${fiatName(l, settings.fiat)}',
-            onTap: () => context.push('/settings/currency'),
-          ),
-          tile(
-            Icons.translate_rounded,
-            l.settingsLanguage,
-            value: settings.locale == null
-                ? l.languageSystem
-                : _languages[settings.locale] ?? settings.locale,
-            onTap: () => context.push('/settings/language'),
-          ),
-          tile(
-            Icons.science_outlined,
-            l.settingsMode,
-            value: modeName(l, settings.mode),
-            onTap: () => context.push('/settings/mode'),
-          ),
-          tile(
-            Icons.notifications_none_rounded,
-            l.settingsNotifications,
-            onTap: () => context.push('/notifications'),
+          MvxGroup(
+            children: [
+              tile(
+                Icons.payments_outlined,
+                l.settingsCurrency,
+                value: '${settings.fiat.code} · ${fiatName(l, settings.fiat)}',
+                onTap: () => context.push('/settings/currency'),
+              ),
+              tile(
+                Icons.translate_rounded,
+                l.settingsLanguage,
+                value: settings.locale == null
+                    ? l.languageSystem
+                    : _languages[settings.locale] ?? settings.locale,
+                onTap: () => context.push('/settings/language'),
+              ),
+              tile(
+                Icons.science_outlined,
+                l.settingsMode,
+                value: modeName(l, settings.mode),
+                onTap: () => context.push('/settings/mode'),
+              ),
+              tile(
+                Icons.notifications_none_rounded,
+                l.settingsNotifications,
+                onTap: () => context.push('/notifications'),
+              ),
+            ],
           ),
           SectionTitle(l.settingsSecurity),
-          tile(
-            Icons.shield_outlined,
-            l.securityTitle,
-            value: l.securityRowHint,
-            onTap: () => context.push('/settings/security'),
-          ),
-          tile(
-            Icons.key_rounded,
-            l.settingsShowSeed,
-            onTap: () => context.push('/settings/phrase'),
-          ),
-          tile(
-            Icons.lock_outline_rounded,
-            l.settingsLockNow,
-            onTap: () => ref.read(sessionProvider.notifier).lock(),
-          ),
-          tile(
-            Icons.delete_outline_rounded,
-            l.settingsDeleteWallet,
-            color: MvxColors.danger,
-            onTap: () => context.push('/settings/delete'),
+          MvxGroup(
+            children: [
+              tile(
+                Icons.shield_outlined,
+                l.securityTitle,
+                value: l.securityRowHint,
+                onTap: () => context.push('/settings/security'),
+              ),
+              tile(
+                Icons.key_rounded,
+                l.settingsShowSeed,
+                onTap: () => context.push('/settings/phrase'),
+              ),
+              tile(
+                Icons.lock_outline_rounded,
+                l.lockWalletNow,
+                onTap: () => ref.read(sessionProvider.notifier).lock(),
+              ),
+              tile(
+                Icons.delete_outline_rounded,
+                l.settingsDeleteWallet,
+                color: MvxColors.danger,
+                onTap: () => context.push('/settings/delete'),
+              ),
+            ],
           ),
           SectionTitle(l.settingsAbout),
           ListTile(
-            leading: const Icon(Icons.info_outline_rounded),
+            leading: const IconTile(Icons.info_outline_rounded),
             title: Text('$appName · ${modeName(l, settings.mode)}'),
             subtitle: Text(
               l.settingsLegacyNote,
@@ -164,15 +180,30 @@ class _ChoiceList<T> extends StatelessWidget {
       appBar: AppBar(title: Text(title)),
       body: ListView(
         children: [
-          for (final e in options.entries)
-            ListTile(
-              title: Text(e.value),
-              selected: e.key == selected,
-              trailing: e.key == selected
-                  ? const Icon(Icons.check_rounded, color: MvxColors.accent)
-                  : null,
-              onTap: () => onSelect(e.key),
-            ),
+          const SizedBox(height: 8),
+          MvxGroup(
+            indent: 20,
+            children: [
+              for (final e in options.entries)
+                ListTile(
+                  title: Text(e.value),
+                  selected: e.key == selected,
+                  selectedColor: MvxColors.text,
+                  trailing: AnimatedOpacity(
+                    opacity: e.key == selected ? 1 : 0,
+                    duration: MvxMotion.of(context, MvxMotion.base),
+                    child: const Icon(
+                      Icons.check_rounded,
+                      color: MvxColors.accent,
+                    ),
+                  ),
+                  onTap: () {
+                    Haptics.select();
+                    onSelect(e.key);
+                  },
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -256,14 +287,13 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
       } else {
         final pin = await confirmPin(context, ref, reason: l.biometricsPrompt);
         if (pin == null || !mounted) return;
-        if (!await ref
-            .read(biometricGateProvider)
-            .authenticate(l.biometricsPrompt)) {
-          if (mounted) showSnack(context, l.biometricsFailed);
-          return;
-        }
-        if (await vault.enableBiometrics(pin) is VaultOk) {
+        if (await ref
+                .read(biometricGateProvider)
+                .confirmEnrolment(l.biometricsPrompt) &&
+            await vault.enableBiometrics(pin) is VaultOk) {
           unawaited(log.record(SecurityEvent.bioOn));
+        } else if (mounted) {
+          showSnack(context, l.biometricsFailed);
         }
       }
     } finally {
@@ -275,7 +305,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
   Future<void> _pickAutoLock() async {
     final l = context.l10n;
     final current = ref.read(settingsProvider).autoLockSeconds;
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showMvxSheet<int>(
       context: context,
       builder: (c) => SafeArea(
         child: Column(
@@ -335,8 +365,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
         padding: const EdgeInsets.only(bottom: 32),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-            child: Card(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: MvxCard(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -382,56 +412,70 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
             ),
           ),
           SectionTitle(l.securityLogin),
-          ListTile(
-            leading: const Icon(Icons.pin_outlined),
-            title: Text(l.settingsChangePin),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => context.push('/settings/security/pin'),
-          ),
-          SwitchListTile(
-            secondary: Icon(
-              _bioKind == BiometricKind.face
-                  ? Icons.face_rounded
-                  : Icons.fingerprint_rounded,
-            ),
-            title: Text(l.settingsBiometrics),
-            subtitle: bioAvailable
-                ? null
-                : Text(l.settingsBiometricsUnavailable),
-            value: _bioOn,
-            onChanged: !bioAvailable || _busy ? null : _toggleBio,
-          ),
-          ListTile(
-            leading: const Icon(Icons.timer_outlined),
-            title: Text(l.settingsAutoLock),
-            subtitle: Text(_autoLockLabel(l, settings.autoLockSeconds)),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _pickAutoLock,
+          MvxGroup(
+            indent: 56,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.pin_outlined),
+                title: Text(l.settingsChangePin),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/settings/security/pin'),
+              ),
+              SwitchListTile(
+                secondary: Icon(
+                  _bioKind == BiometricKind.face
+                      ? Icons.face_rounded
+                      : Icons.fingerprint_rounded,
+                ),
+                title: Text(l.settingsBiometrics),
+                subtitle: bioAvailable
+                    ? null
+                    : Text(l.settingsBiometricsUnavailable),
+                value: _bioOn,
+                onChanged: !bioAvailable || _busy ? null : _toggleBio,
+              ),
+              ListTile(
+                leading: const Icon(Icons.timer_outlined),
+                title: Text(l.settingsAutoLock),
+                subtitle: Text(_autoLockLabel(l, settings.autoLockSeconds)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: _pickAutoLock,
+              ),
+            ],
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Notice(l.securityBiometricNote),
           ),
           SectionTitle(l.securityPrivacy),
-          SwitchListTile(
-            secondary: const Icon(Icons.visibility_off_outlined),
-            title: Text(l.securityHideOnStart),
-            value: settings.hideBalances,
-            onChanged: (v) => ref
-                .read(settingsProvider.notifier)
-                .update((s) => s.copyWith(hideBalances: v)),
-          ),
-          ListTile(
-            leading: const Icon(Icons.no_photography_outlined),
-            title: Text(l.securityScreenshots),
-            subtitle: Text(l.securityScreenshotsValue),
+          MvxGroup(
+            indent: 56,
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.visibility_off_outlined),
+                title: Text(l.securityHideOnStart),
+                value: settings.hideBalances,
+                onChanged: (v) => ref
+                    .read(settingsProvider.notifier)
+                    .update((s) => s.copyWith(hideBalances: v)),
+              ),
+              ListTile(
+                leading: const Icon(Icons.no_photography_outlined),
+                title: Text(l.securityScreenshots),
+                subtitle: Text(l.securityScreenshotsValue),
+              ),
+            ],
           ),
           SectionTitle(l.securityRecovery),
-          ListTile(
-            leading: const Icon(Icons.key_rounded),
-            title: Text(l.settingsShowSeed),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => context.push('/settings/phrase'),
+          MvxGroup(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.key_rounded),
+                title: Text(l.settingsShowSeed),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/settings/phrase'),
+              ),
+            ],
           ),
           SectionTitle(l.securityActivity),
           if (log.isEmpty)
@@ -724,7 +768,7 @@ class ModeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           for (final m in descriptions.keys) ...[
-            Card(
+            MvxCard(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(

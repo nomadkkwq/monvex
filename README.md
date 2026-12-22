@@ -12,6 +12,8 @@
 - [`docs/MIGRATION_STATUS.md`](docs/MIGRATION_STATUS.md) — что сделано, что проверено, что не сделано, следующие шаги;
 - [`docs/FEATURE_MAPPING.md`](docs/FEATURE_MAPPING.md) — каждая функция Expo-версии и где она теперь;
 - [`docs/SECURITY.md`](docs/SECURITY.md) — модель безопасности и честный список ограничений;
+- [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md), [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md), [`docs/PERFORMANCE_AUDIT.md`](docs/PERFORMANCE_AUDIT.md) — что нашли при внутренней проверке, что исправлено, замеры до и после;
+- [`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md) — чего не хватает для реального запуска;
 - [`docs/api/README.md`](docs/api/README.md) и [`docs/api/openapi.json`](docs/api/openapi.json) — API;
 - [`docs/NEW_ARCHITECTURE.md`](docs/NEW_ARCHITECTURE.md), [`docs/PROJECT_AUDIT.md`](docs/PROJECT_AUDIT.md), [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 

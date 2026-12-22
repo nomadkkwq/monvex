@@ -6,6 +6,7 @@ import uuid
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Notification, NotificationPreference
@@ -41,5 +42,11 @@ async def notify(
     note = Notification(
         user_id=user_id, kind=kind, title=title[:120], body=body[:500], data=data, mode=mode, dedupe_key=dedupe_key
     )
-    db.add(note)
+    await db.flush()
+    try:
+        async with db.begin_nested():
+            db.add(note)
+    except IntegrityError:
+        # A parallel request added the same notification first. Only this insert is undone, not the caller's work.
+        return None
     return note

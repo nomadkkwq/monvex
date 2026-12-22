@@ -36,6 +36,7 @@ def parse_esplora_transaction(tx: dict[str, Any], tip_height: int | None) -> Cha
         confirmations=confirmations(tip_height, height),
         from_address=sender,
         transfers=transfers,
+        timestamp=int(status["block_time"]) if status.get("block_time") else None,
     )
 
 

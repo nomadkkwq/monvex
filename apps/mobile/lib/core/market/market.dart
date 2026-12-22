@@ -60,6 +60,69 @@ class PriceBook {
   }
 }
 
+enum ChartRange {
+  day('1D'),
+  week('1W'),
+  month('1M'),
+  year('1Y');
+
+  const ChartRange(this.wire);
+  final String wire;
+}
+
+typedef PricePoint = ({int time, double value});
+
+/// Points in time order, oldest first.
+class PriceSeries {
+  const PriceSeries(this.points, {this.synthetic = false});
+
+  /// Response of `GET /v1/market/charts/{id}`.
+  factory PriceSeries.fromApi(Map<String, dynamic> j) {
+    final points = <PricePoint>[];
+    for (final p in j['points'] as List? ?? const []) {
+      if (p is! List || p.length != 2 || p[0] is! num) continue;
+      final v = double.tryParse('${p[1]}');
+      if (v != null && v.isFinite) {
+        points.add((time: (p[0] as num).toInt(), value: v));
+      }
+    }
+    points.sort((a, b) => a.time.compareTo(b.time));
+    return PriceSeries(points, synthetic: j['synthetic'] == true);
+  }
+
+  final List<PricePoint> points;
+
+  /// Not market data. The UI must say so.
+  final bool synthetic;
+
+  bool get isEmpty => points.length < 2;
+}
+
+/// Value of fixed holdings over time: each amount times its price, taken at the moments of the series that
+/// starts last. Between two points the earlier price holds; nothing is invented.
+PriceSeries combineSeries(List<(double amount, PriceSeries series)> parts) {
+  if (parts.isEmpty || parts.any((p) => p.$2.isEmpty)) {
+    return const PriceSeries([]);
+  }
+  final base = parts
+      .map((p) => p.$2)
+      .reduce((a, b) => b.points.first.time > a.points.first.time ? b : a);
+  final at = List.filled(parts.length, 0);
+  final out = <PricePoint>[];
+  for (final (time: t, value: _) in base.points) {
+    var sum = 0.0;
+    for (final (i, (amount, series)) in parts.indexed) {
+      final pts = series.points;
+      while (at[i] + 1 < pts.length && pts[at[i] + 1].time <= t) {
+        at[i]++;
+      }
+      sum += amount * pts[at[i]].value;
+    }
+    out.add((time: t, value: sum));
+  }
+  return PriceSeries(out, synthetic: parts.any((p) => p.$2.synthetic));
+}
+
 const _demoUsd = {
   'ethereum': 3000.0,
   'tron': 0.25,

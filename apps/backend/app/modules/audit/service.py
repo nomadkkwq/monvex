@@ -39,7 +39,7 @@ def audit(
     )
     if request is not None:
         event.request_id = getattr(request.state, "request_id", None)
-        event.ip = client_ip(request, get_settings().trust_proxy_headers)
+        event.ip = client_ip(request, get_settings())
         event.user_agent = (request.headers.get("user-agent") or "")[:256] or None
     db.add(event)
     return event

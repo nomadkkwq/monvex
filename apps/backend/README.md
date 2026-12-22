@@ -58,9 +58,9 @@ Every request names its financial environment in the `X-App-Mode` header. The de
 These commands were run on 2026-12-18 with the results shown:
 
 ```powershell
-.venv\Scripts\python -m pytest -q                       # 110 passed (SQLite)
+.venv\Scripts\python -m pytest -q                       # 131 passed, 1 skipped (SQLite)
 $env:MONVEX_TEST_DATABASE_URL="postgresql+asyncpg://postgres@localhost:5432/monvex_test"
-.venv\Scripts\python -m pytest -q                       # 110 passed (PostgreSQL 18)
+.venv\Scripts\python -m pytest -q                       # 132 passed (PostgreSQL 18)
 .venv\Scripts\ruff check . ; .venv\Scripts\ruff format --check .   # clean
 .venv\Scripts\mypy app                                  # strict: no issues in 72 files
 .venv\Scripts\python -m coverage run -m pytest -q ; .venv\Scripts\python -m coverage report   # 88 %

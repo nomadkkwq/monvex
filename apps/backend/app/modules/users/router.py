@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app.core.deps import DbDep, UserDep
 from app.core.errors import Unauthorized, ValidationFailed
 from app.core.rate_limit import rate_limit
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password_async, verify_password_async
 from app.db.models import AuditEvent, UserStatus
 from app.db.types import utcnow
 from app.domain.catalog import SUPPORTED_FIATS
@@ -83,7 +83,7 @@ async def patch_me(body: ProfilePatch, user: UserDep, request: Request, db: DbDe
 
 @router.post("/password", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(rate_limit("me.password", 5))])
 async def change_password(body: PasswordChange, user: UserDep, request: Request, db: DbDep) -> Response:
-    if not verify_password(body.current_password, user.user.password_hash):
+    if not await verify_password_async(body.current_password, user.user.password_hash):
         audit(db, "auth.password_change", request=request, actor_id=user.id, outcome="failure")
         await db.commit()
         raise Unauthorized("Current password is incorrect", code="INVALID_CREDENTIALS")
@@ -91,7 +91,7 @@ async def change_password(body: PasswordChange, user: UserDep, request: Request,
         RegisterRequest.model_validate({"email": "check@example.com", "password": body.new_password})
     except ValidationError as exc:
         raise ValidationFailed("New password is too weak", code="WEAK_PASSWORD") from exc
-    user.user.password_hash = hash_password(body.new_password)
+    user.user.password_hash = await hash_password_async(body.new_password)
     await revoke_all_sessions(db, user.id, "password_changed", except_session=user.session_id)
     audit(db, "auth.password_change", request=request, actor_id=user.id)
     await notify(
@@ -109,7 +109,7 @@ async def change_password(body: PasswordChange, user: UserDep, request: Request,
 async def delete_me(body: AccountDeletion, user: UserDep, request: Request, db: DbDep) -> Response:
     """Deletes the MONVEX account (soft delete + e-mail anonymisation). Wallets on devices are not affected:
     the recovery phrase never left the device."""
-    if not verify_password(body.password, user.user.password_hash):
+    if not await verify_password_async(body.password, user.user.password_hash):
         raise Unauthorized("Password is incorrect", code="INVALID_CREDENTIALS")
     user.user.status = UserStatus.DELETED
     user.user.deleted_at = utcnow()

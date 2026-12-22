@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
@@ -84,7 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         await dispose_engine()
 
-    docs = settings.openapi_enabled
+    docs = settings.docs_enabled
     app = FastAPI(
         title=settings.app_name,
         version=API_VERSION,
@@ -107,5 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=["X-Request-Id", "Retry-After", "Idempotent-Replayed"],
         max_age=600,
     )
+    if settings.allowed_hosts:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     app.include_router(build_api_router(), prefix=settings.api_prefix)
     return app

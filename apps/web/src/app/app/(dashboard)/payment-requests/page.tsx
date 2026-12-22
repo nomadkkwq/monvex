@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useMemo, useState, type FormEvent } from "react";
 
 import { useApp } from "@/components/providers";
+import { ConfirmButton } from "@/components/confirm-button";
 import { QrCode } from "@/components/qr-code";
 import { CopyButton, EmptyState, ErrorState, PageHeader, SkeletonRows, StatusBadge, errorMessage } from "@/components/ui";
 import { newIdempotencyKey } from "@/lib/api/client";
@@ -79,6 +80,7 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
   const queryClient = useQueryClient();
   const assets = useQuery({ queryKey: ["assets", mode], queryFn: api.assets, staleTime: 3_600_000 });
   const wallets = useQuery({ queryKey: ["wallets", mode], queryFn: api.wallets });
+  const networkName = useNetworkName();
   const usable = useMemo(() => (assets.data ?? []).filter((a) => mode === "DEMO" || !a.demo_only), [assets.data, mode]);
 
   const [assetId, setAssetId] = useState("");
@@ -93,6 +95,7 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
   const asset = usable.find((a) => a.id === assetId) ?? usable[0];
   const ownAddresses = (wallets.data ?? []).flatMap((w) => w.addresses).filter((a) => a.network_id === asset?.network_id);
   const amountError = asset ? validateAmount(amount, asset.decimals) : null;
+  const receiveTo = address.trim() || ownAddresses[0]?.address || "";
 
   const create = useMutation({
     mutationFn: () =>
@@ -100,7 +103,7 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
         {
           asset_id: asset?.id ?? "",
           amount: amount.trim(),
-          receive_address: address.trim() || ownAddresses[0]?.address || "",
+          receive_address: receiveTo,
           memo: memo.trim() || null,
           expires_in_seconds: expiry,
         },
@@ -119,7 +122,7 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
   function submit(e: FormEvent) {
     e.preventDefault();
     setTouched(true);
-    if (!amountError) create.mutate();
+    if (!amountError && receiveTo) create.mutate();
   }
 
   if (assets.isLoading) return <SkeletonRows rows={2} height={120} />;
@@ -134,7 +137,7 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
           <select id="pr-asset" className="select" value={asset?.id ?? ""} onChange={(e) => { setAssetId(e.target.value); setAddress(""); }}>
             {usable.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.symbol} · {a.network_id}
+                {a.symbol} · {networkName(a.network_id)}
               </option>
             ))}
           </select>
@@ -148,7 +151,7 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
             autoComplete="off"
             value={amount}
             onChange={(e) => setAmount(e.target.value.replace(",", "."))}
-            onBlur={() => setTouched(true)}
+            onBlur={() => amount && setTouched(true)}
             aria-invalid={touched && amountError ? true : undefined}
             aria-describedby="pr-amount-error"
           />
@@ -173,11 +176,17 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
               spellCheck={false}
               autoComplete="off"
               value={address}
-              placeholder={asset ? `Your ${asset.network_id} address` : ""}
+              placeholder={asset ? `Your ${networkName(asset.network_id)} address` : ""}
               onChange={(e) => setAddress(e.target.value)}
+              aria-invalid={touched && !receiveTo ? true : undefined}
+              aria-describedby="pr-address-hint"
             />
           )}
-          <span className="field-hint">The server checks that the address is valid for the selected network.</span>
+          <span id="pr-address-hint" className={touched && !receiveTo ? "field-error" : "field-hint"} aria-live="polite">
+            {touched && !receiveTo
+              ? "Enter the address that should receive the payment."
+              : "The server checks that the address is valid for the selected network."}
+          </span>
         </div>
         <div className="field">
           <label htmlFor="pr-memo">Note for the payer (optional)</label>
@@ -209,7 +218,7 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
 function CreatedRequest({ request, onDismiss }: { request: PaymentRequest; onDismiss: () => void }) {
   const link = payUrl(request.public_id);
   return (
-    <section className="card" style={{ marginTop: 20, display: "flex", gap: 24, flexWrap: "wrap", alignItems: "center" }} aria-live="polite">
+    <section className="card enter" style={{ marginTop: 20, display: "flex", gap: 24, flexWrap: "wrap", alignItems: "center" }} aria-live="polite">
       <QrCode value={request.payment_link} size={180} label={`QR code for ${request.amount_display} ${request.symbol}`} />
       <div style={{ flex: "1 1 280px", display: "grid", gap: 10 }}>
         <p className="muted">Request created{request.simulated ? " (demo)" : ""}</p>
@@ -229,8 +238,15 @@ function CreatedRequest({ request, onDismiss }: { request: PaymentRequest; onDis
   );
 }
 
+function useNetworkName() {
+  const { api } = useApp();
+  const networks = useQuery({ queryKey: ["networks"], queryFn: api.networks, staleTime: 3_600_000 });
+  return (id: string) => networks.data?.find((n) => n.id === id)?.name ?? id;
+}
+
 function RequestRow({ request }: { request: PaymentRequest }) {
   const { api, mode } = useApp();
+  const networkName = useNetworkName();
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["requests", mode] });
   const cancel = useMutation({ mutationFn: () => api.cancelPaymentRequest(request.id), onSuccess: refresh });
@@ -242,7 +258,7 @@ function RequestRow({ request }: { request: PaymentRequest }) {
       <div style={{ minWidth: 0, display: "grid", gap: 4 }}>
         <p className="tabular">
           <strong>{formatCrypto(request.amount_display, request.symbol)}</strong>{" "}
-          <span className="muted">· {request.network_id}</span>
+          <span className="muted">· {networkName(request.network_id)}</span>
         </p>
         <p className="muted" style={{ fontSize: 14 }}>
           {request.memo ? `${request.memo} · ` : ""}
@@ -261,9 +277,16 @@ function RequestRow({ request }: { request: PaymentRequest }) {
           </button>
         ) : null}
         {request.status === "open" ? (
-          <button type="button" className="btn btn-danger btn-sm" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-            Cancel
-          </button>
+          <ConfirmButton
+            label="Cancel"
+            title="Cancel this payment request?"
+            confirmLabel="Cancel request"
+            disabled={cancel.isPending}
+            onConfirm={() => cancel.mutate()}
+          >
+            Nobody can pay it any more, and it cannot be reopened. If someone has already sent the coins, they still arrive
+            at your address, but the request will not be marked as paid.
+          </ConfirmButton>
         ) : null}
       </div>
     </li>

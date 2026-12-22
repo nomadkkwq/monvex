@@ -46,9 +46,9 @@ re-validated right before signing; the Ethereum RPC chain id is checked before s
 |---|---|---|
 | Phrase only in secure storage | `M: core/security/vault.dart`: AES-256-GCM, scrypt PIN key, flutter_secure_storage (iOS `unlocked_this_device`, Android `resetOnError: false`) | done (tests). Legacy stored the phrase in plain secure storage; the old key is not read, users restore with the phrase |
 | Keys derived per signature, wiped after use | `M: features/send/send_screens.dart` with `Vault.withMnemonic` | done (best effort: Dart strings cannot be wiped) |
-| PIN rules, lockouts 5 → 1 min, 10 → 15 min | `M: core/security/pin_policy.dart`, `vault.dart` | done (tests) |
-| Biometric unlock | `M: platform/device_security.dart` (local_auth), `vault.dart` | done; app-level gate, not hardware-bound (documented) |
-| Auto-lock and app-switcher cover | `M: app/app.dart` | done (logic; not tested on a device) |
+| PIN rules, lockouts 5 → 1 min, 10 → 15 min, now also 15 → 1 h, 20 → 24 h | `M: core/security/pin_policy.dart`, `vault.dart` | done (tests) |
+| Biometric unlock | `M: platform/device_security.dart` (local_auth), `vault.dart` | done (tests with a fake store): the system releases the key only after a biometric match. Not tried on a phone |
+| Auto-lock and app-switcher cover | `M: app/app.dart` | done, also without a touch and by "Lock now" (logic; not tested on a device) |
 | Screenshot blocking on phrase screens | `M: ui/common.dart` (`SecureScreenScope`) + Android `MainActivity` `FLAG_SECURE` | partial: Android only; iOS relies on the cover |
 | Security event log | `M: state/activity_state.dart` (`securityLogProvider`), Settings → Security | done (local only; account events are audited by the server separately) |
 | Redacting logger | `B: core/logging.py` | done in backend (tests). The mobile app has no logging, so there is nothing to redact |
@@ -66,10 +66,10 @@ re-validated right before signing; the Ethereum RPC chain id is checked before s
 | `import` | `setup/setup_screens.dart` (`ImportScreen`) | done |
 | `pin/set`, `pin/confirm`, `biometrics` | `setup/setup_screens.dart` (`PinSetupScreen`, biometrics step) | done |
 | `unlock` | `auth/auth_screens.dart` (`UnlockScreen`) | done (widget test) |
-| — new: account sign-in / registration / profile | `auth/auth_screens.dart` (`AccountScreen`) | partial: no profile editing (API supports `PATCH /me`) |
+| — new: account sign-in / registration / profile | `auth/auth_screens.dart` (`AccountScreen`) | done: the name can be changed |
 | `(tabs)/index` | `wallet/wallet_screens.dart` (`DashboardScreen`) | done |
 | `(tabs)/analytics` | `wallet/wallet_screens.dart` (`PortfolioScreen`: allocation, 24h change) | partial: legacy cash-flow by week/month and categories not migrated |
-| home price chart (1D/1W/1M/1Y) | — | **not migrated** (the API has `GET /market/charts/{id}`) |
+| home price chart (1D/1W/1M/1Y) | `ui/price_chart.dart` on the home and asset screens; `W: components/price-chart.tsx` | done (tests). Needs the MONVEX API address |
 | `(tabs)/history` | `history/history_screens.dart` (`HistoryScreen`: filters, day groups, hidden spam) | done |
 | tx details sheet | `history/history_screens.dart` (`TxDetailsScreen`, server tracking status) | done |
 | `asset/[id]` | `wallet/wallet_screens.dart` (`AssetDetailsScreen`) | done |

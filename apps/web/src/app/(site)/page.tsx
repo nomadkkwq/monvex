@@ -49,6 +49,15 @@ const jsonLd = {
   url: SITE_URL,
 };
 
+// Drawn, not typed: ₮, Ξ and ₿ would make the browser load two more font files.
+function Coin({ d }: { d: string }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
+      <path d={d} fill="currentColor" fillRule="evenodd" />
+    </svg>
+  );
+}
+
 export default function LandingPage() {
   return (
     <>
@@ -87,6 +96,9 @@ export default function LandingPage() {
               <span className="badge badge-demo">Demo data</span>
             </div>
             <p className={`${styles.deviceBalance} tabular`}>$12,480.50</p>
+            <svg className={styles.deviceChart} viewBox="0 0 280 64" aria-hidden="true" preserveAspectRatio="none">
+              <path d="M0 50C28 44 40 58 66 46S108 18 134 28s34 22 62 10 46-30 84-28" vectorEffect="non-scaling-stroke" />
+            </svg>
             <div className={styles.deviceActions}>
               <span>Send</span>
               <span>Receive</span>
@@ -95,28 +107,28 @@ export default function LandingPage() {
             <ul className={styles.deviceAssets}>
               <li>
                 <span className={styles.coin} data-coin="usdt">
-                  U
+                  <Coin d="M7 8h18v4h-7v13h-4V12H7z" />
                 </span>
                 <span>Tether USD</span>
                 <span className="tabular">4,200.00</span>
               </li>
               <li>
                 <span className={styles.coin} data-coin="eth">
-                  E
+                  <Coin d="M16 4l8 12-8 5-8-5zM16 23l8-5-8 11-8-11z" />
                 </span>
                 <span>Ethereum</span>
                 <span className="tabular">1.8250</span>
               </li>
               <li>
                 <span className={styles.coin} data-coin="btc">
-                  B
+                  <Coin d="M11 7h7a4 4 0 0 1 2.6 7A4.5 4.5 0 0 1 19 25h-8zM14.5 10v4.5H18a2.2 2.2 0 0 0 0-4.5zM14.5 17.5V22H19a2.2 2.2 0 0 0 0-4.5z" />
                 </span>
                 <span>Bitcoin</span>
                 <span className="tabular">0.0420</span>
               </li>
               <li>
                 <span className={styles.coin} data-coin="trx">
-                  T
+                  <Coin d="M6 7l16 3 4 5-11 13zM10 10l5 12 1-7zM12 9.5l5 4 4-1.700z" />
                 </span>
                 <span>TRON</span>
                 <span className="tabular">2,150.00</span>
@@ -126,7 +138,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="features" className={styles.section} aria-labelledby="features-title">
+      <section id="features" className={`${styles.section} on-scroll`} aria-labelledby="features-title">
         <h2 id="features-title" className={styles.sectionTitle}>
           Built like a bank app. Owned like cash.
         </h2>
@@ -140,7 +152,7 @@ export default function LandingPage() {
         </ul>
       </section>
 
-      <section className={styles.section} aria-labelledby="networks-title">
+      <section className={`${styles.section} on-scroll`} aria-labelledby="networks-title">
         <h2 id="networks-title" className={styles.sectionTitle}>
           Supported networks
         </h2>
@@ -171,7 +183,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className={`${styles.section} ${styles.cta}`}>
+      <section className={`${styles.section} ${styles.cta} on-scroll`}>
         <h2 className={styles.sectionTitle}>Request a payment in seconds</h2>
         <p className="muted">
           Sign in to the dashboard, add a receiving address and share a payment link. The payer sees the exact amount,

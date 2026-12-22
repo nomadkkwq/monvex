@@ -37,6 +37,7 @@ class ChainTx:
     confirmations: int = 0
     from_address: str | None = None
     transfers: list[Transfer] = field(default_factory=list)
+    timestamp: int | None = None  # block time, unix seconds; None while not in a block
 
     @staticmethod
     def not_found() -> ChainTx:

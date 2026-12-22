@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_mode.dart';
@@ -15,6 +17,7 @@ import '../core/net/http.dart';
 import '../core/security/secure_store.dart';
 import '../core/security/vault.dart';
 import '../core/storage/kv_store.dart';
+import '../l10n/app_localizations.dart';
 import '../platform/device_security.dart';
 
 /// Overridden in `main()` with the opened [PrefsKvStore], and in tests with [MemoryKvStore].
@@ -25,8 +28,27 @@ final secureStoreProvider = Provider<SecureStore>(
   (ref) => PlatformSecureStore(),
 );
 final vaultProvider = Provider<Vault>(
-  (ref) => Vault(ref.watch(secureStoreProvider)),
+  (ref) =>
+      Vault(ref.watch(secureStoreProvider), ref.watch(biometricKeyProvider)),
 );
+
+/// The system draws the biometric prompt, so its texts have to be known up front.
+final biometricKeyProvider = Provider<BiometricKeyStore>((ref) {
+  final code =
+      ref.read(settingsProvider).locale ??
+      PlatformDispatcher.instance.locale.languageCode;
+  final l = lookupAppLocalizations(
+    AppLocalizations.supportedLocales.firstWhere(
+      (x) => x.languageCode == code,
+      orElse: () => const Locale('en'),
+    ),
+  );
+  return PlatformBiometricKeyStore(
+    title: appName,
+    subtitle: l.biometricsPrompt,
+    cancel: l.commonCancel,
+  );
+});
 final httpProvider = Provider<Dio>((ref) => createDio());
 final demoLedgerProvider = Provider<DemoLedger>(
   (ref) => DemoLedger(ref.watch(kvStoreProvider)),
@@ -51,7 +73,7 @@ final walletBackendProvider = Provider<WalletBackend>((ref) {
 /// One client for the whole app session, so the in-memory access token survives mode changes.
 final apiClientProvider = Provider<ApiClient>(
   (ref) => ApiClient(
-    baseUrl: apiBaseUrl,
+    baseUrl: checkedApiUrl(apiBaseUrl, release: kReleaseMode),
     store: ref.watch(secureStoreProvider),
     mode: () => ref.read(settingsProvider).mode,
   ),

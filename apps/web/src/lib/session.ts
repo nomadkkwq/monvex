@@ -4,10 +4,9 @@ import type { AppMode, TokenPair } from "./api/types";
 // Token handling for the web dashboard.
 // - The access token (15 min) lives only in memory.
 // - The rotating refresh token lives in sessionStorage: it survives a reload but not closing the tab, and it is never
-//   shared with other tabs. It is still readable by script on this origin: the site loads no third-party scripts and
-//   sets a Content-Security-Policy meta tag, but that policy allows 'unsafe-inline' scripts (the static export emits
-//   inline scripts), so it limits rather than prevents XSS. See docs/SECURITY.md. The web app never holds wallet keys
-//   or seed phrases.
+//   shared with other tabs. Script on this origin could read it. The site loads no third-party scripts, and the
+//   policy added by scripts/postexport.mjs runs only our own files and inline scripts with a known hash. If a copy is
+//   used anyway, the API ends the session. The web app never holds wallet keys or recovery phrases.
 const REFRESH_KEY = "monvex.rt";
 const MODE_KEY = "monvex.mode";
 

@@ -249,6 +249,16 @@ class ApiClient {
 
   Future<Map<String, dynamic>> prices() => request('GET', '/market/prices');
 
+  Future<Map<String, dynamic>> chart(
+    String coingeckoId,
+    String fiat,
+    String range,
+  ) => request(
+    'GET',
+    '/market/charts/$coingeckoId',
+    query: {'fiat': fiat, 'range': range},
+  );
+
   Future<List<ApiIntegration>> integrations() async {
     final res = await request('GET', '/system/integrations');
     return [
@@ -275,7 +285,7 @@ class ApiClient {
                     'GET',
                     '/notifications/unread-count',
                     auth: true,
-                  ))['count']
+                  ))['unread']
                   as num? ??
               0)
           .toInt();

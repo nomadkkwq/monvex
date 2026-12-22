@@ -1,13 +1,18 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
 enum BiometricKind { none, face, fingerprint, other }
 
-/// Biometric prompt. A successful prompt only unlocks a key the app already stores; see
-/// `Vault.withMnemonicBiometric` and docs/SECURITY.md for what that does and does not protect.
+/// Tells which biometrics the phone has. It protects nothing by itself: the wallet key is guarded
+/// by the operating system in `BiometricKeyStore`.
 abstract interface class BiometricGate {
   Future<BiometricKind> available();
-  Future<bool> authenticate(String reason);
+
+  /// A check before turning biometrics on, for platforms that store a protected key without asking.
+  /// iOS prompts only when the key is read; Android prompts when it is written, so there this
+  /// returns true at once instead of asking twice.
+  Future<bool> confirmEnrolment(String reason);
 }
 
 class LocalAuthGate implements BiometricGate {
@@ -32,7 +37,8 @@ class LocalAuthGate implements BiometricGate {
   }
 
   @override
-  Future<bool> authenticate(String reason) async {
+  Future<bool> confirmEnrolment(String reason) async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return true;
     try {
       return await _auth.authenticate(
         localizedReason: reason,

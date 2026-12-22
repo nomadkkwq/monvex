@@ -9,10 +9,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import secrets
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -37,6 +39,19 @@ def verify_password(password: str, password_hash: str | None) -> bool:
         return _hasher.verify(password_hash or _DUMMY_HASH, password) and password_hash is not None
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
+
+
+# Argon2 is slow and memory-hungry on purpose. Running it on the event loop would stop every other request, so it runs
+# in a few threads of its own; the small number also bounds memory use (64 MiB per hash) during a login flood.
+_hash_threads = ThreadPoolExecutor(max_workers=4, thread_name_prefix="argon2")
+
+
+async def hash_password_async(password: str) -> str:
+    return await asyncio.get_running_loop().run_in_executor(_hash_threads, hash_password, password)
+
+
+async def verify_password_async(password: str, password_hash: str | None) -> bool:
+    return await asyncio.get_running_loop().run_in_executor(_hash_threads, verify_password, password, password_hash)
 
 
 def password_needs_rehash(password_hash: str) -> bool:

@@ -49,6 +49,7 @@ Clients should branch on `code`, never on `message`. Common codes:
 | `MODE_DISABLED` / `ASSET_NOT_AVAILABLE_IN_MODE` | 403 / 422 | Wrong environment for the request |
 | `INVALID_ADDRESS`, `UNKNOWN_NETWORK`, `UNKNOWN_ASSET`, `INVALID_AMOUNT`, `INVALID_TX_HASH` | 422 | Bad chain data |
 | `TX_ALREADY_RECORDED`, `INVALID_STATE` | 409 | State conflicts |
+| `PAYMENT_ALREADY_SUBMITTED` | 409 | The network already knows the transaction submitted for this payment request; it cannot be replaced |
 | `PAYMENT_REQUEST_MISMATCH` | 422 | The reported transaction does not match the payment request |
 | `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_INVALID` | 422 | Missing or malformed key |
 | `IDEMPOTENCY_KEY_REUSED` / `IDEMPOTENCY_IN_PROGRESS` | 409 | Same key, different body / first request still running |
@@ -66,11 +67,14 @@ The full list is in `apps/backend/app/core/errors.py` and the module services.
    `{token_type, access_token, access_token_expires_at, refresh_token, refresh_token_expires_at, session_id}`.
 2. Access tokens last 15 minutes by default. On `401 TOKEN_EXPIRED`, call `POST /auth/refresh`
    `{refresh_token}` once and retry. Refresh tokens rotate on every use; presenting an old one
-   revokes the session (`REFRESH_TOKEN_REUSED`).
+   revokes the session (`REFRESH_TOKEN_REUSED`). If the answer got lost, the same token may be sent again
+   within 10 seconds; use only the pair from the last answer.
 3. `POST /auth/logout` revokes the current session; `GET /auth/sessions` and
    `DELETE /auth/sessions/{id}` manage devices.
 
-Auth endpoints are limited to 10 requests per minute per client; other endpoints to 240.
+Auth endpoints are limited to 10 requests per minute per client; other endpoints to 240. Sign-in is also limited
+per account: after 8 tries in 15 minutes from one address, or 50 in an hour from anywhere, it answers
+`429 RATE_LIMITED` even with the right password.
 
 An account is optional for the wallet: it adds notifications, transaction tracking and payment
 requests. The API never receives seed phrases or private keys.
@@ -92,7 +96,7 @@ Authorization: Bearer …
 X-App-Mode: TESTNET
 Idempotency-Key: 9b2f…
 
-{"asset_id": "usdt-nile", "direction": "outgoing", "from_address": "T…", "to_address": "T…",
+{"asset_id": "usdt-nile", "direction": "out", "from_address": "T…", "to_address": "T…",
  "amount": "1500000", "fee": "345000", "tx_hash": "…", "payment_request_id": "pr_…"}
 ```
 

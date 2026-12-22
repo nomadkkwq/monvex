@@ -206,11 +206,17 @@ class TronClient {
     }
     verifyUnsignedTronTx(txId, rawHex, expected, now: _clock());
     final signature = signTronTxId(txId, privateKey);
-    final res = await _post('/wallet/broadcasttransaction', {
-      ...tx,
-      'signature': [signature],
-    });
-    if (res['result'] != true) {
+    final Map<String, dynamic> res;
+    try {
+      res = await _post('/wallet/broadcasttransaction', {
+        ...tx,
+        'signature': [signature],
+      });
+    } on DioException catch (e) {
+      if (isTransient(e)) throw BroadcastUnknown(txId);
+      throw ChainException('REJECTED', 'HTTP ${e.response?.statusCode}');
+    }
+    if (res['result'] != true && res['code'] != 'DUP_TRANSACTION_ERROR') {
       throw ChainException(
         '${res['code'] ?? 'BROADCAST_FAILED'}',
         _decodeMessage(res['message']),
@@ -293,6 +299,11 @@ class TronClient {
       privateKey,
     );
   }
+
+  /// Whether a node knows the transaction at all, in a block or waiting.
+  Future<bool> seen(String txId) async =>
+      (await _post('/wallet/gettransactionbyid', {'value': txId}))['txID'] !=
+      null;
 
   Future<TxStatus> status(String txId) async {
     final info = await _post('/wallet/gettransactioninfobyid', {'value': txId});

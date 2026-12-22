@@ -1,7 +1,9 @@
-import 'package:flutter/services.dart';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../config/constants.dart';
+import 'motion.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -31,7 +33,13 @@ class PinPad extends StatefulWidget {
   State<PinPad> createState() => _PinPadState();
 }
 
-class _PinPadState extends State<PinPad> {
+class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
+  /// Shakes the dots after a wrong PIN.
+  late final AnimationController _shake = AnimationController(
+    vsync: this,
+    duration: MvxMotion.slow,
+    value: 1,
+  );
   String _pin = '';
   bool _working = false;
 
@@ -39,7 +47,7 @@ class _PinPadState extends State<PinPad> {
 
   void _tap(String digit) {
     if (!_active || _pin.length >= SecurityConfig.pinLength) return;
-    HapticFeedback.selectionClick();
+    Haptics.select();
     setState(() => _pin += digit);
     if (_pin.length == SecurityConfig.pinLength) _submit();
   }
@@ -59,8 +67,20 @@ class _PinPadState extends State<PinPad> {
           _pin = '';
           _working = false;
         });
+        // The screen above sets the error; it arrives here with the next frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || widget.error == null) return;
+          Haptics.error();
+          if (!MvxMotion.reduced(context)) _shake.forward(from: 0);
+        });
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
   }
 
   @override
@@ -90,29 +110,40 @@ class _PinPadState extends State<PinPad> {
         const SizedBox(height: 28),
         Semantics(
           label: '${_pin.length} / ${SecurityConfig.pinLength}',
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 0; i < SecurityConfig.pinLength; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i < _pin.length
-                        ? MvxColors.accent
-                        : Colors.transparent,
-                    border: Border.all(
+          child: AnimatedBuilder(
+            animation: _shake,
+            builder: (_, child) => Transform.translate(
+              offset: Offset(
+                math.sin(_shake.value * math.pi * 6) * 9 * (1 - _shake.value),
+                0,
+              ),
+              child: child,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < SecurityConfig.pinLength; i++)
+                  AnimatedContainer(
+                    duration: MvxMotion.of(context, MvxMotion.fast),
+                    curve: MvxMotion.enter,
+                    margin: const EdgeInsets.symmetric(horizontal: 9),
+                    width: 14,
+                    height: 14,
+                    transformAlignment: Alignment.center,
+                    transform: Matrix4.diagonal3Values(
+                      i < _pin.length ? 1.15 : 1,
+                      i < _pin.length ? 1.15 : 1,
+                      1,
+                    ),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
                       color: i < _pin.length
                           ? MvxColors.accent
-                          : MvxColors.subtle,
-                      width: 1.5,
+                          : MvxColors.surface3,
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         SizedBox(
@@ -151,7 +182,7 @@ class _PinPadState extends State<PinPad> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             widget.onBiometric == null
-                ? const SizedBox(width: 96, height: 76)
+                ? const SizedBox(width: 96, height: 84)
                 : _Key(
                     icon: widget.biometricIcon,
                     semantics: l.pinUseBiometrics,
@@ -185,22 +216,28 @@ class _Key extends StatelessWidget {
         button: true,
         label: semantics ?? label,
         excludeSemantics: true,
-        child: InkResponse(
-          onTap: onTap,
-          radius: 40,
-          child: SizedBox(
-            width: 72,
-            height: 64,
-            child: Center(
-              child: icon != null
-                  ? Icon(icon, size: 26)
-                  : Text(
-                      label!,
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
+        child: Pressable(
+          scale: 0.9,
+          child: Material(
+            color: label == null ? Colors.transparent : MvxColors.surface,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox.square(
+                dimension: 72,
+                child: Center(
+                  child: icon != null
+                      ? Icon(icon, size: 26)
+                      : Text(
+                          label!,
+                          style: const TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                ),
+              ),
             ),
           ),
         ),

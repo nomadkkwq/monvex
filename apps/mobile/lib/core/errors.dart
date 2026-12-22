@@ -11,3 +11,15 @@ class ChainException implements Exception {
       ? 'ChainException($code)'
       : 'ChainException($code: $detail)';
 }
+
+/// The signed transaction was handed to the network, but no answer came back. It may or may not
+/// have been accepted, so it must never be reported as failed or sent again without a warning.
+class BroadcastUnknown implements Exception {
+  const BroadcastUnknown(this.hash);
+
+  /// Computed on the phone from the signed transaction.
+  final String hash;
+
+  @override
+  String toString() => 'BroadcastUnknown($hash)';
+}

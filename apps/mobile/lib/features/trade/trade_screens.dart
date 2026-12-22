@@ -19,6 +19,7 @@ import '../../state/core_providers.dart';
 import '../../state/wallet_state.dart';
 import '../../ui/common.dart';
 import '../../ui/format.dart';
+import '../../ui/motion.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../auth/authorize.dart';
@@ -41,7 +42,13 @@ class NotConfiguredView extends StatelessWidget {
     return PageBody(
       children: [
         const SizedBox(height: 24),
-        const Icon(Icons.power_off_rounded, size: 56, color: MvxColors.subtle),
+        const Center(
+          child: IconTile(
+            Icons.power_off_rounded,
+            size: 72,
+            color: MvxColors.muted,
+          ),
+        ),
         const SizedBox(height: 16),
         Text(
           '${l.integrationsNotConfiguredTitle} · NOT_CONFIGURED',
@@ -93,11 +100,7 @@ class _DoneView extends StatelessWidget {
       ),
       children: [
         const SizedBox(height: 24),
-        const Icon(
-          Icons.check_circle_rounded,
-          color: MvxColors.success,
-          size: 72,
-        ),
+        const ResultMark(ResultTone.success),
         const SizedBox(height: 16),
         Text(
           title,
@@ -203,6 +206,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
   final _amount = TextEditingController();
   bool _busy = false;
   SwapQuote? _done;
+  int _flips = 0;
 
   @override
   void dispose() {
@@ -341,10 +345,17 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
             ),
           ),
           Center(
-            child: IconButton(
+            child: IconButton.filledTonal(
               tooltip: l.swapFlip,
-              icon: const Icon(Icons.swap_vert_rounded),
+              icon: AnimatedRotation(
+                turns: _flips / 2,
+                duration: MvxMotion.of(context, MvxMotion.base),
+                curve: MvxMotion.enter,
+                child: const Icon(Icons.swap_vert_rounded),
+              ),
               onPressed: () => setState(() {
+                Haptics.select();
+                _flips++;
                 final t = _from;
                 _from = _to;
                 _to = t;
@@ -368,7 +379,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
           ),
           if (quote != null) ...[
             const SizedBox(height: 16),
-            Card(
+            MvxCard(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -572,7 +583,7 @@ class _BuyScreenState extends ConsumerState<BuyScreen> with _QuoteClock {
               style: const TextStyle(color: MvxColors.muted),
             )
           else
-            Card(
+            MvxCard(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -809,7 +820,7 @@ class _SellScreenState extends ConsumerState<SellScreen> with _QuoteClock {
               style: const TextStyle(color: MvxColors.muted),
             )
           else
-            Card(
+            MvxCard(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,

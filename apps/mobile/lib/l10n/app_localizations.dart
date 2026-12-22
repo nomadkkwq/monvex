@@ -105,6 +105,12 @@ abstract class AppLocalizations {
   /// **'Name (optional)'**
   String get accountDisplayName;
 
+  /// No description provided for @accountEditName.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit name'**
+  String get accountEditName;
+
   /// No description provided for @accountEmail.
   ///
   /// In en, this message translates to:
@@ -128,6 +134,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a valid e-mail address.'**
   String get accountInvalidEmail;
+
+  /// No description provided for @accountName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get accountName;
 
   /// No description provided for @accountNoAccount.
   ///
@@ -537,6 +549,42 @@ abstract class AppLocalizations {
   /// **'Change PIN'**
   String get changePinTitle;
 
+  /// No description provided for @chartHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get chartHigh;
+
+  /// No description provided for @chartHoldingsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s holdings at past prices. Not a record of your past balances.'**
+  String get chartHoldingsNote;
+
+  /// No description provided for @chartLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get chartLow;
+
+  /// No description provided for @chartNoApi.
+  ///
+  /// In en, this message translates to:
+  /// **'The chart needs the MONVEX API, and this build has no address for it.'**
+  String get chartNoApi;
+
+  /// No description provided for @chartSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart, {range}: from {from} to {to}. Lowest {low}, highest {high}.'**
+  String chartSummary(
+    Object range,
+    Object from,
+    Object to,
+    Object low,
+    Object high,
+  );
+
   /// No description provided for @commonBack.
   ///
   /// In en, this message translates to:
@@ -554,6 +602,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get commonClose;
+
+  /// No description provided for @commonConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get commonConnecting;
 
   /// No description provided for @commonContinue.
   ///
@@ -614,6 +668,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use PIN'**
   String get commonUsePin;
+
+  /// No description provided for @confirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signing'**
+  String get confirmAction;
+
+  /// No description provided for @confirmActionCoin.
+  ///
+  /// In en, this message translates to:
+  /// **'A coin transfer'**
+  String get confirmActionCoin;
+
+  /// No description provided for @confirmActionToken.
+  ///
+  /// In en, this message translates to:
+  /// **'A token transfer: transfer() on contract {contract}. It gives nobody permission to spend your tokens.'**
+  String confirmActionToken(Object contract);
 
   /// No description provided for @confirmActivation.
   ///
@@ -692,6 +764,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Total'**
   String get confirmTotal;
+
+  /// No description provided for @confirmUnresolved.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier transfer of {amount} to {to} got no answer from the network. It may still go through. Sending again could pay twice.'**
+  String confirmUnresolved(Object amount, Object to);
+
+  /// No description provided for @confirmUnresolvedCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand and want to send another transfer'**
+  String get confirmUnresolvedCheck;
 
   /// No description provided for @contactsAdd.
   ///
@@ -1131,6 +1215,12 @@ abstract class AppLocalizations {
   /// **'Buy'**
   String get homeBuy;
 
+  /// No description provided for @homeChange24h.
+  ///
+  /// In en, this message translates to:
+  /// **'{change} in 24h'**
+  String homeChange24h(Object change);
+
   /// No description provided for @homeChartDemo.
   ///
   /// In en, this message translates to:
@@ -1178,6 +1268,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide balance'**
   String get homeHideBalance;
+
+  /// No description provided for @homeLastKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Last known amount, not updated'**
+  String get homeLastKnown;
 
   /// No description provided for @homeNoActivity.
   ///
@@ -1502,6 +1598,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Terms of Use'**
   String get legalTermsTitle;
+
+  /// No description provided for @lockWalletNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock wallet now'**
+  String get lockWalletNow;
 
   /// No description provided for @modeBlocked.
   ///
@@ -2163,6 +2265,24 @@ abstract class AppLocalizations {
   /// **'Sent'**
   String get resultSent;
 
+  /// No description provided for @resultUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the network'**
+  String get resultUnknown;
+
+  /// No description provided for @resultUnknownHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Open history'**
+  String get resultUnknownHistory;
+
+  /// No description provided for @resultUnknownText.
+  ///
+  /// In en, this message translates to:
+  /// **'The transfer was signed and handed over, but the network did not reply. It may still go through. Do not send it again yet: MONVEX keeps checking and shows the result in History.'**
+  String get resultUnknownText;
+
   /// No description provided for @scanAllow.
   ///
   /// In en, this message translates to:
@@ -2208,7 +2328,7 @@ abstract class AppLocalizations {
   /// No description provided for @securityBiometricNote.
   ///
   /// In en, this message translates to:
-  /// **'Biometric unlock is a check inside the app. It releases a key kept in the platform keystore; that key is not bound to your fingerprint or face by the operating system.'**
+  /// **'The operating system releases the wallet key only after your fingerprint or face matches. Adding a new fingerprint or face turns this off until you enter the PIN again.'**
   String get securityBiometricNote;
 
   /// No description provided for @securityBrowser.
@@ -3051,6 +3171,30 @@ abstract class AppLocalizations {
   /// **'Status'**
   String get txStatus;
 
+  /// No description provided for @txStepConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed by the network'**
+  String get txStepConfirmed;
+
+  /// No description provided for @txStepFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The network rejected the transaction'**
+  String get txStepFailed;
+
+  /// No description provided for @txStepIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Included in a block'**
+  String get txStepIncluded;
+
+  /// No description provided for @txStepSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to the network'**
+  String get txStepSent;
+
   /// No description provided for @txTitle.
   ///
   /// In en, this message translates to:
@@ -3074,6 +3218,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Type'**
   String get txType;
+
+  /// No description provided for @txUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking whether the network received it'**
+  String get txUncertain;
 
   /// No description provided for @unlockBioPrompt.
   ///

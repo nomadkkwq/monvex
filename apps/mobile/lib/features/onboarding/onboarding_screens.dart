@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../state/wallet_state.dart';
 import '../../ui/common.dart';
+import '../../ui/motion.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
@@ -141,7 +142,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               children: [
                 for (var i = 0; i < slides.length; i++)
                   AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
+                    duration: MvxMotion.of(context, MvxMotion.base),
                     margin: const EdgeInsets.symmetric(horizontal: 4),
                     width: i == _page ? 22 : 8,
                     height: 8,

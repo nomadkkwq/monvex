@@ -30,7 +30,10 @@ def _hex(value: Any) -> str:
 
 
 def parse_evm_transaction(
-    tx: Mapping[str, Any], receipt: Mapping[str, Any] | None, latest_block: int | None
+    tx: Mapping[str, Any],
+    receipt: Mapping[str, Any] | None,
+    latest_block: int | None,
+    block_timestamp: int | None = None,
 ) -> ChainTx:
     """Turn ``eth_getTransactionByHash`` + ``eth_getTransactionReceipt`` results into :class:`ChainTx`."""
     sender = to_checksum_address(tx["from"]) if tx.get("from") else None
@@ -61,6 +64,7 @@ def parse_evm_transaction(
         confirmations=confirmations(latest_block, block),
         from_address=sender,
         transfers=transfers if state == "success" else [],
+        timestamp=block_timestamp,
     )
 
 
@@ -102,7 +106,10 @@ class EvmClient:
             except TransactionNotFound:
                 receipt = None
             latest = await w3.eth.block_number
-            return parse_evm_transaction(dict(tx), dict(receipt) if receipt else None, int(latest))
+            mined_at: int | None = None
+            if receipt and receipt.get("blockNumber") is not None:
+                mined_at = int((await w3.eth.get_block(receipt["blockNumber"]))["timestamp"])
+            return parse_evm_transaction(dict(tx), dict(receipt) if receipt else None, int(latest), mined_at)
 
         return await self._with_rpc(read)
 

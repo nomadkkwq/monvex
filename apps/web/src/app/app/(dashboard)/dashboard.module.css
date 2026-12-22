@@ -18,6 +18,27 @@
   max-width: 520px;
 }
 
+.incomplete {
+  margin-top: 8px;
+  color: var(--warning);
+  font-size: 14px;
+}
+
+.chartHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.synthetic {
+  margin-top: 8px;
+  color: var(--demo);
+  font-size: 13px;
+}
+
 .quick {
   display: grid;
   align-content: center;
@@ -40,6 +61,7 @@
 }
 
 .formGrid {
+  align-items: start;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;

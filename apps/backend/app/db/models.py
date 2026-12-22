@@ -22,6 +22,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -129,8 +130,8 @@ class Device(Base):
 
 
 class AuthSession(Base):
-    """A signed-in device. The refresh token rotates on every use; presenting the *previous* token again means it
-    was copied (theft or replay), so the whole session is revoked."""
+    """A signed-in device. The refresh token rotates on every use; presenting any earlier token again means it was
+    copied (theft or replay), so the whole session is revoked. See :class:`UsedRefreshToken`."""
 
     __tablename__ = "auth_sessions"
 
@@ -138,7 +139,6 @@ class AuthSession(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     device_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("devices.id", ondelete="SET NULL"))
     refresh_token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    previous_refresh_token_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
     last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
@@ -148,6 +148,16 @@ class AuthSession(Base):
     user_agent: Mapped[str | None] = mapped_column(String(256))
 
     device: Mapped[Device | None] = relationship(lazy="joined")
+
+
+class UsedRefreshToken(Base):
+    """Hashes of refresh tokens that were already exchanged. Deleted together with their session's lifetime."""
+
+    __tablename__ = "used_refresh_tokens"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("auth_sessions.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 # ---------------------------------------------------------------------------------------------------- catalogue
@@ -336,7 +346,7 @@ class PaymentRequest(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     public_id: Mapped[str] = mapped_column(String(24), unique=True, index=True)
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     merchant_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("merchants.id", ondelete="SET NULL"))
     mode: Mapped[str] = mapped_column(String(12))
     network_id: Mapped[str] = mapped_column(ForeignKey("networks.id"))
@@ -361,6 +371,16 @@ class PaymentRequest(Base):
         ),
         CheckConstraint("mode = 'DEMO' or status <> 'simulated_paid'", name="ck_payment_requests_demo_only_simulated"),
         CheckConstraint("mode <> 'DEMO' or status <> 'paid'", name="ck_payment_requests_demo_never_paid"),
+        # One on-chain transaction settles at most one request.
+        UniqueConstraint("network_id", "paid_tx_hash", name="uq_payment_requests_paid_tx"),
+        Index("ix_payment_requests_user_mode_created", "user_id", "mode", "created_at", "id"),
+        Index(
+            "ix_payment_requests_active",
+            "status",
+            "updated_at",
+            postgresql_where=text("status in ('open','pending_verification')"),
+            sqlite_where=text("status in ('open','pending_verification')"),
+        ),
     )
 
 

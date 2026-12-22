@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/crypto/mnemonic.dart';
 import '../../core/security/pin_policy.dart';
+import '../../core/security/vault.dart';
 import '../../platform/device_security.dart';
 import '../../state/activity_state.dart';
 import '../../state/core_providers.dart';
@@ -439,11 +440,12 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
     setState(() => _busy = true);
     final vault = ref.read(vaultProvider);
     if (enableBio && _first != null) {
-      final ok = await ref
-          .read(biometricGateProvider)
-          .authenticate(l.biometricsPrompt);
+      final ok =
+          await ref
+              .read(biometricGateProvider)
+              .confirmEnrolment(l.biometricsPrompt) &&
+          await vault.enableBiometrics(_first!) is VaultOk;
       if (ok) {
-        await vault.enableBiometrics(_first!);
         unawaited(
           ref.read(securityLogProvider.notifier).record(SecurityEvent.bioOn),
         );

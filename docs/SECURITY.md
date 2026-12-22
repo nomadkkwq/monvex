@@ -1,6 +1,6 @@
 # MONVEX security model
 
-Status: **pre-production.** Nothing in this repository has had an external security review. PRODUCTION
+Status: **pre-production.** Nothing in this repository has had an external security review; the internal one is in [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md), and [`THREAT_MODEL.md`](THREAT_MODEL.md) lists who might attack. PRODUCTION
 mode is disabled in the app (`productionReady = false`) and refused by the API unless four
 operator flags are set. This document describes what the code does today and where it falls short.
 The previous Expo-era document is kept at [`legacy/SECURITY_expo_ru.md`](legacy/SECURITY_expo_ru.md).
@@ -56,7 +56,11 @@ The previous Expo-era document is kept at [`legacy/SECURITY_expo_ru.md`](legacy/
 
 - PINs that are one repeated digit, a straight run (123456, 987654) or on a short common list are
   refused.
-- 5 wrong PINs lock entry for 1 minute, 10 for 15 minutes. Counters live in secure storage.
+- 5 wrong PINs lock entry for 1 minute, 10 for 15 minutes, 15 for 1 hour, 20 and more for 24 hours.
+  Counters live in secure storage. An attempt is counted before the key is derived, so closing the app
+  gives no free guess, and attempts run one at a time.
+- While the app is running a lock also has to run out on a timer that the phone's settings cannot change.
+  A clock that was moved back starts the lock again.
 
 **Limitations (honest):**
 
@@ -64,17 +68,23 @@ The previous Expo-era document is kept at [`legacy/SECURITY_expo_ru.md`](legacy/
   an attacker who extracts the envelope from the device (root/jailbreak, forensic tools, malware
   with storage access) can brute-force it offline in hours on dedicated hardware. Protection
   therefore rests on the platform keeping secure storage private.
-- The lockout uses the device clock and is enforced by the app; it is not a hardware counter.
+- The lockout is enforced by the app; it is not a hardware counter. After the app is restarted it trusts
+  the device clock, so moving the clock forward can shorten it.
 - Phrases are Dart `String`s while in use. Dart cannot overwrite strings in memory; derived key bytes
   are wiped after use (`wipe`) but the garbage collector may leave copies. This is best effort.
 
 ### Biometrics
 
-- Enabling biometrics stores the PIN-derived key in secure storage; a successful `local_auth` prompt
-  lets the app read it. **This is an app-level check, not a hardware-bound key**: the key is not
-  created with `setUserAuthenticationRequired` / Secure Enclave access control, so code that can read
-  the app's secure storage can use it without a fingerprint. The app says so in Settings → Security.
-- Binding the key to biometrics in hardware is listed as a PRODUCTION blocker (`keyProtection`).
+- Biometrics open the wallet because the operating system releases the PIN-derived key only after a
+  match, not because the app asked and got "yes" (`BiometricKeyStore` in `secure_store.dart`):
+  - **Android 9+:** the key is encrypted under a Keystore key that needs a strong (class 3) biometric for
+    every use. Older versions use the PIN.
+  - **iOS:** a Keychain item with `biometryCurrentSet`, this device only. The Secure Enclave is requested.
+- A newly enrolled finger or face invalidates the key. The app then asks for the PIN.
+- The PIN always works, and biometrics never replace the encryption.
+- **Not verified on a phone.** Whether the key really sits in hardware depends on the device and is not
+  checked by the app, so it promises no hardware protection. It stays a PRODUCTION blocker
+  (`keyProtection`) until it is tried on real devices.
 
 ## 3. Before a transaction is signed
 
@@ -93,8 +103,9 @@ Every send goes through these checks; any failure stops before the key is derive
 4. **Address poisoning:** a recipient that shares the first and last characters with a past
    recipient but differs shows a warning that must be acknowledged; incoming USDT below 0.1 is hidden
    as likely spam.
-5. **Confirmation screen:** asset, network, full recipient, amount, maximum fee and total; notices for
-   self-sends and TRON account activation fees.
+5. **Confirmation screen:** what is being signed, asset, network, full recipient, amount, maximum fee and
+   total; notices for self-sends, TRON account activation fees and an earlier transfer whose result is still
+   unknown. The app signs only coin transfers and TRC-20 `transfer`: token approvals are impossible.
 6. **Authorisation:** PIN (or biometrics) decrypts the phrase only for the duration of the send.
 7. **Key check:** the address derived from the key must equal the wallet's address.
 8. **Ethereum:** the RPC's `eth_chainId` must be 11155111; balance must cover amount + maximum fee;
@@ -108,31 +119,41 @@ Every send goes through these checks; any failure stops before the key is derive
 Pending and failed transactions: a broadcast transaction is shown as pending until the chain reports
 a receipt; failures are shown as failed. Nothing is marked complete on the client's word.
 
+If the connection breaks while sending, the transaction may or may not be on the network. The app says
+exactly that, offers no "try again", and keeps looking for the transaction. An Ethereum transfer that never
+appears stays "checking"; a TRON one is marked failed once it has expired on the network.
+
 ## 4. Screen privacy
 
 - Android: recovery-phrase screens set `FLAG_SECURE` (no screenshots or screen recording).
 - iOS has no equivalent API. The app covers its content with a plain screen whenever it is inactive
   or in the background, so the app switcher snapshot shows no balances or phrase (same on Android).
-- Auto-lock after 0, 1 or 5 minutes in the background (default 1 minute); "hide balances on launch".
+- Auto-lock after 0, 1 or 5 minutes in the background (default 1 minute), and after the same time without a
+  touch (at least one minute); "Lock now" in the settings; "hide balances on launch".
 
 ## 5. Network and providers
 
 - Chain access uses public, keyless endpoints (publicnode/dRPC/rpc.sepolia.org, nile.trongrid.io,
   mempool.space testnet4, Blockscout). No TronGrid or Etherscan key ships in the app.
-- TLS is the platform default. **No certificate pinning** (limitation).
+- TLS is the platform default. **No certificate pinning** (limitation). A release build refuses a MONVEX API
+  address without HTTPS.
 - Public endpoints can lie about balances or history. They cannot make the app sign something other
   than what the user confirmed (checks above), but a malicious node can show wrong data.
 
 ## 6. Backend (`apps/backend`)
 
 - Passwords: argon2id. Access tokens: short-lived JWT (15 minutes by default). Refresh tokens: 256-bit
-  random, stored as SHA-256 hashes, rotated on every use; reuse of a rotated token revokes the
-  session (`REFRESH_TOKEN_REUSED`). Merchant API keys are hashed the same way and shown once.
+  random, stored as SHA-256 hashes, rotated on every use. Every exchanged token is remembered, and using one
+  again revokes the session (`REFRESH_TOKEN_REUSED`). For 10 seconds (`MONVEX_REFRESH_RETRY_SECONDS`) a
+  repeat is allowed, because a reload or a lost connection can swallow the answer; the token from the lost
+  answer is retired. Password hashing runs in its own threads. Merchant API keys are hashed the same way and shown once.
 - Reporting a transaction, executing an exchange quote and creating a payment request (app and
   merchant API) require an `Idempotency-Key`; a replay with a different body is rejected
   (`409 IDEMPOTENCY_KEY_REUSED`); keys live 24 hours.
 - Rate limits: 10/min on auth endpoints and 240/min elsewhere by default, per process unless
-  `MONVEX_REDIS_URL` is set.
+  `MONVEX_REDIS_URL` is set. Sign-in is also limited to 8 tries per account and address in 15 minutes and 50
+  per account in an hour. IPv6 clients are counted by /64. Behind a proxy set
+  `MONVEX_TRUSTED_PROXY_COUNT`, or every client looks like the proxy.
 - One error format with a request id; internal errors never return stack traces.
 - Security headers on every response (`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`,
   `Permissions-Policy`, `COOP`; HSTS when `MONVEX_ENV` is staging or production); CORS allowlist.
@@ -142,8 +163,11 @@ a receipt; failures are shown as failed. Nothing is marked complete on the clien
 - Transaction verification: reports are `pending` (or `simulated` in DEMO). Only the server's own chain
   read can mark one `confirmed`, and only if sender, recipient, asset and amount match and the network's
   confirmations are reached (Sepolia 3, Nile 19, Testnet4 1). Mismatches become `failed`.
+- One transaction settles one payment request, and it must be newer than the request. A public submission
+  cannot replace a transaction the network already knows.
 - The server never signs transactions and never stores keys.
-- staging/production settings refuse SQLite and JWT secrets shorter than 32 characters.
+- staging/production settings refuse SQLite, JWT secrets shorter than 32 characters and CORS origins without
+  HTTPS. The API docs pages are off in production.
 
 ## 7. Web (`apps/web`)
 
@@ -154,18 +178,19 @@ a receipt; failures are shown as failed. Nothing is marked complete on the clien
   `sessionStorage` (survives a reload, not closing the tab, not shared between tabs). Script running
   on the site's origin could read it. A backend-for-frontend with `httpOnly` cookies would remove that
   exposure and is not implemented.
-- Production builds set a Content-Security-Policy `<meta>` tag (`default-src 'self'`, API origin in
-  `connect-src`, `object-src 'none'`, no third-party scripts). It allows `'unsafe-inline'` scripts
-  because the static export emits inline scripts, so it limits XSS rather than preventing it.
-- **Not done:** HTTP response headers for the static site (CSP as a header with hashes or nonces,
-  HSTS, `frame-ancestors`/`X-Frame-Options`) must be set on the hosting layer; no host is configured in
-  this repository.
+- Every built page carries a Content-Security-Policy that allows only our own script files and the page's own
+  inline scripts, each by its SHA-256 hash (`apps/web/scripts/postexport.mjs`). An injected `<script>` or
+  `onclick=` does not run. Requests can go only to the site and the API. Inline styles are allowed, because
+  React writes them.
+- The headers a page cannot set for itself (HSTS, `frame-ancestors`, `nosniff`, `Permissions-Policy`) are ready
+  in `out/_headers` for Netlify and Cloudflare Pages, and in `apps/web/deploy/nginx.conf`. **They protect
+  nothing until a host uses them**, and no host is configured.
 
 ## 8. Known gaps and PRODUCTION blockers
 
 | Gap | Status |
 | --- | --- |
-| Hardware-bound key for biometric unlock | Not implemented (`keyProtection` blocker) |
+| Biometric key held by the system | Implemented, **not verified on a phone** (`keyProtection` blocker) |
 | External security audit | Not done (`securityAudit` blocker) |
 | Mainnet configuration and reliable RPC providers | Not done (`mainnetConfig` blocker) |
 | Licensed partners for buy/sell/exchange, bank payments, Apple Pay / Google Pay | Not connected; screens show `NOT_CONFIGURED` outside DEMO |
@@ -174,7 +199,9 @@ a receipt; failures are shown as failed. Nothing is marked complete on the clien
 | Certificate pinning, root/jailbreak detection | Not implemented |
 | BTC sending (UTXO selection, PSBT signing) | Not implemented; BTC is receive-only |
 | Android/iOS release builds, signing, store review | Not built in this environment (no Android SDK / Xcode) |
-| Web hosting security headers; `httpOnly`-cookie sessions (BFF) for the dashboard | Not configured / not implemented |
+| Web hosting security headers | Ready in the repository, no host yet |
+| `httpOnly`-cookie sessions (BFF) for the dashboard | Not implemented |
+| Second factor and e-mail confirmation for accounts | Not implemented (no mail provider) |
 | Vulnerability disclosure contact | Not set up; add one before any public release |
 
 ## 9. Reporting

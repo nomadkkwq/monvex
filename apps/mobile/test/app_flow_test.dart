@@ -34,7 +34,10 @@ void main() {
       await tester.pump();
       expect(find.text(l.pinConfirmTitle), findsOneWidget);
       await enterPin(tester, pin);
-      await settle(tester, rounds: 20);
+      await settleUntil(
+        tester,
+        () => find.text(l.homeAssets).evaluate().isNotEmpty,
+      );
 
       expect(find.text(l.homeAssets), findsOneWidget);
       expect(
@@ -103,8 +106,10 @@ void main() {
       await settle(tester);
       expect(find.text(l.pinEnterTitle), findsOneWidget);
       await enterPin(tester, pin);
-      await settle(tester, rounds: 20);
-
+      await settleUntil(
+        tester,
+        () => find.text(l.resultSent).evaluate().isNotEmpty,
+      );
       expect(find.text(l.resultSent), findsOneWidget);
       final ledger = DemoLedger(h.kv);
       expect(ledger.balance(AssetId.trxNile, otherTron), toBaseUnits('10', 6));

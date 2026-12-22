@@ -71,6 +71,7 @@ def parse_tron_transaction(tx: dict[str, Any], info: dict[str, Any], latest_bloc
         confirmations=confirmations(latest_block, int(block)),
         from_address=sender,
         transfers=[] if failed else transfers,
+        timestamp=int(info["blockTimeStamp"]) // 1000 if info.get("blockTimeStamp") else None,
     )
 
 

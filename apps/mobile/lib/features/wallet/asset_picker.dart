@@ -5,6 +5,7 @@ import '../../config/assets.dart';
 import '../../state/core_providers.dart';
 import '../../state/wallet_state.dart';
 import '../../ui/format.dart';
+import '../../ui/motion.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
@@ -23,7 +24,7 @@ Future<AssetPick?> pickAsset(
   bool allowAll = false,
   AssetId? exclude,
 }) {
-  return showModalBottomSheet<AssetPick>(
+  return showMvxSheet<AssetPick>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

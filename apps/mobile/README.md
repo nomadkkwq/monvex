@@ -71,10 +71,11 @@ lib/
 
 See [`docs/SECURITY.md`](../../docs/SECURITY.md). In short: the phrase is created and encrypted on the
 phone, keys are derived only to sign and then wiped, every transaction is checked before signing, and
-the server never receives secrets. Biometric unlock is an app-level check, not a hardware-bound key.
+the server never receives secrets. With biometrics the system releases the key only after a match; this has
+not been tried on a phone.
 
 ## Not done
 
-BTC sending, hardware-bound biometric key, certificate pinning, OS deep links (payment links open
+BTC sending, certificate pinning, OS deep links (payment links open
 from the in-app scanner only), push notifications, store builds and signing. Full list:
 [`docs/MIGRATION_STATUS.md`](../../docs/MIGRATION_STATUS.md).

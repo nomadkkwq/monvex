@@ -1,10 +1,12 @@
 {
   "@@locale": "en",
   "accountDisplayName": "Name (optional)",
+  "accountEditName": "Edit name",
   "accountEmail": "E-mail",
   "accountEmailTaken": "An account with this e-mail already exists.",
   "accountInvalidCredentials": "Wrong e-mail or password.",
   "accountInvalidEmail": "Enter a valid e-mail address.",
+  "accountName": "Name",
   "accountNoAccount": "No account",
   "accountNotConfigured": "This build has no MONVEX API address (MONVEX_API_URL), so accounts are not available.",
   "accountPassword": "Password",
@@ -135,9 +137,34 @@
   "changePinDone": "PIN changed",
   "changePinNew": "New PIN",
   "changePinTitle": "Change PIN",
+  "chartHigh": "High",
+  "chartHoldingsNote": "Today's holdings at past prices. Not a record of your past balances.",
+  "chartLow": "Low",
+  "chartNoApi": "The chart needs the MONVEX API, and this build has no address for it.",
+  "chartSummary": "Chart, {range}: from {from} to {to}. Lowest {low}, highest {high}.",
+  "@chartSummary": {
+    "placeholders": {
+      "range": {
+        "type": "Object"
+      },
+      "from": {
+        "type": "Object"
+      },
+      "to": {
+        "type": "Object"
+      },
+      "low": {
+        "type": "Object"
+      },
+      "high": {
+        "type": "Object"
+      }
+    }
+  },
   "commonBack": "Back",
   "commonCancel": "Cancel",
   "commonClose": "Close",
+  "commonConnecting": "Connecting…",
   "commonContinue": "Continue",
   "commonCopy": "Copy",
   "commonEdit": "Edit",
@@ -148,6 +175,16 @@
   "commonSoon": "Soon",
   "commonTestnetBanner": "TESTNET · COINS HAVE NO VALUE",
   "commonUsePin": "Use PIN",
+  "confirmAction": "You are signing",
+  "confirmActionCoin": "A coin transfer",
+  "confirmActionToken": "A token transfer: transfer() on contract {contract}. It gives nobody permission to spend your tokens.",
+  "@confirmActionToken": {
+    "placeholders": {
+      "contract": {
+        "type": "Object"
+      }
+    }
+  },
   "confirmActivation": "The recipient address isn't activated yet — the network charges an activation fee.",
   "confirmAsset": "Asset",
   "confirmConfirm": "Confirm",
@@ -175,6 +212,18 @@
   "confirmTitle": "Confirm",
   "confirmTo": "Recipient",
   "confirmTotal": "Total",
+  "confirmUnresolved": "An earlier transfer of {amount} to {to} got no answer from the network. It may still go through. Sending again could pay twice.",
+  "@confirmUnresolved": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "to": {
+        "type": "Object"
+      }
+    }
+  },
+  "confirmUnresolvedCheck": "I understand and want to send another transfer",
   "contactsAdd": "Add contact",
   "contactsAddress": "Address",
   "contactsDelete": "Delete contact",
@@ -279,6 +328,14 @@
     }
   },
   "homeBuy": "Buy",
+  "homeChange24h": "{change} in 24h",
+  "@homeChange24h": {
+    "placeholders": {
+      "change": {
+        "type": "Object"
+      }
+    }
+  },
   "homeChartDemo": "Demo prices: CoinGecko is unavailable, the chart is simulated",
   "homeChartEmpty": "Buy assets to see the chart",
   "homeChartError": "Couldn't load the chart. Tap to retry.",
@@ -287,6 +344,7 @@
   "homeEmptyTitle": "Get test coins",
   "homeEstimate": "Estimated at mainnet prices",
   "homeHideBalance": "Hide balance",
+  "homeLastKnown": "Last known amount, not updated",
   "homeNoActivity": "No activity yet",
   "homeNoPrices": "Rates are unavailable, fiat values are hidden",
   "homeOffline": "No network connection, showing the latest data",
@@ -376,6 +434,7 @@
   "legalPrivacyTitle": "Privacy Policy",
   "legalStub": "This is a demo. Legal documents will be added in the production app.",
   "legalTermsTitle": "Terms of Use",
+  "lockWalletNow": "Lock wallet now",
   "modeBlocked": "Blocked",
   "modeBlockerBackend": "Backend API (MONVEX_API_URL)",
   "modeBlockerBundleId": "The company's official Bundle ID / package",
@@ -635,6 +694,9 @@
   "resultRetry": "Try again",
   "resultSending": "Sending…",
   "resultSent": "Sent",
+  "resultUnknown": "No answer from the network",
+  "resultUnknownHistory": "Open history",
+  "resultUnknownText": "The transfer was signed and handed over, but the network did not reply. It may still go through. Do not send it again yet: MONVEX keeps checking and shows the result in History.",
   "scanAllow": "Allow camera",
   "scanHint": "Point the camera at the address QR code",
   "scanPermission": "Camera access is needed to scan an address.",
@@ -642,7 +704,7 @@
   "scanUnsupported": "This QR code uses a format MONVEX does not support, such as a token contract call.",
   "securityActiveNow": "active now",
   "securityActivity": "Security events on this device",
-  "securityBiometricNote": "Biometric unlock is a check inside the app. It releases a key kept in the platform keystore; that key is not bound to your fingerprint or face by the operating system.",
+  "securityBiometricNote": "The operating system releases the wallet key only after your fingerprint or face matches. Adding a new fingerprint or face turns this off until you enter the PIN again.",
   "securityBrowser": "Browser",
   "securityCheckAutoLock": "Auto-lock within 1 minute",
   "securityCheckBio": "Biometric login",
@@ -866,6 +928,10 @@
   "txOpenExplorer": "Open in explorer",
   "txSimulated": "Simulated",
   "txStatus": "Status",
+  "txStepConfirmed": "Confirmed by the network",
+  "txStepFailed": "The network rejected the transaction",
+  "txStepIncluded": "Included in a block",
+  "txStepSent": "Sent to the network",
   "txTitle": "Transaction",
   "txTo": "To",
   "txTracked": "MONVEX tracking: {status}",
@@ -877,6 +943,7 @@
     }
   },
   "txType": "Type",
+  "txUncertain": "Checking whether the network received it",
   "unlockBioPrompt": "Unlock {app}",
   "@unlockBioPrompt": {
     "placeholders": {

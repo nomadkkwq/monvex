@@ -21,6 +21,8 @@ os.environ["MONVEX_DATABASE_URL"] = (
 )
 os.environ["MONVEX_JWT_SECRET"] = "test-secret-" + "x" * 40
 os.environ["MONVEX_RATE_LIMIT_AUTH_PER_MINUTE"] = "1000"
+# Tests of token reuse expect the strict answer; the retry window has its own tests.
+os.environ["MONVEX_REFRESH_RETRY_SECONDS"] = "0"
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402

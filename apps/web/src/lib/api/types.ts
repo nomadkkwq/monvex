@@ -115,6 +115,17 @@ export interface Prices {
   assets: AssetPrice[];
 }
 
+export type ChartRange = "1D" | "1W" | "1M" | "1Y";
+
+export interface Chart {
+  coingecko_id: string;
+  fiat: string;
+  range: ChartRange;
+  source: string;
+  synthetic: boolean;
+  points: [number, string][];
+}
+
 export type TxStatus = "pending" | "confirmed" | "failed" | "dropped" | "simulated";
 
 export interface TransactionEvent {

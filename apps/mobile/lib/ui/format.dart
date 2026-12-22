@@ -25,8 +25,14 @@ String formatFiat(double value, Fiat fiat, String locale) {
 }
 
 String formatPercent(double value, String locale) {
-  final sign = value > 0 ? '+' : '';
-  return '$sign${value.toStringAsFixed(2)}%';
+  final digits = value.toStringAsFixed(2);
+  if (double.parse(digits) == 0) return '0%';
+  final sign = value > 0 ? '+' : '−';
+  try {
+    return '$sign${NumberFormat('0.00', locale).format(value.abs())}%';
+  } catch (_) {
+    return '$sign${value.abs().toStringAsFixed(2)}%';
+  }
 }
 
 String shortAddress(String address) => address.length <= 16

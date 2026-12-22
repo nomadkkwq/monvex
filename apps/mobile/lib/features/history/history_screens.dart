@@ -8,9 +8,9 @@ import '../../core/chain/models.dart';
 import '../../core/demo/demo_ledger.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/activity_state.dart';
-import '../../state/core_providers.dart';
 import '../../state/wallet_state.dart';
 import '../../ui/format.dart';
+import '../../ui/motion.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../wallet/asset_picker.dart';
@@ -44,43 +44,46 @@ String _sign(ChainTx tx) => switch (tx.direction) {
 };
 
 class TxTile extends ConsumerWidget {
-  const TxTile(this.tx, {super.key, this.localPending = false});
+  const TxTile(this.tx, {super.key});
   final ChainTx tx;
-
-  /// Sent from this phone and not yet seen by an indexer.
-  final bool localPending;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final asset = assetInfo(tx.assetId);
     final hidden = ref.watch(balancesHiddenProvider);
+    // Sent from this phone and still waiting; `uncertain` when the network did not answer at the time.
+    final (localPending, uncertain) = ref.watch(
+      outboxProvider.select((o) {
+        for (final e in o) {
+          if (e.assetId == tx.assetId &&
+              e.hash.toLowerCase() == tx.hash.toLowerCase()) {
+            return (e.status == TxStatus.pending, e.uncertain);
+          }
+        }
+        return (false, false);
+      }),
+    );
     final incoming = tx.direction == TxDirection.incoming;
     final amount = hidden
         ? '••••'
         : '${_sign(tx)}${formatCrypto(tx.amount, asset)}';
     return ListTile(
       onTap: () => context.push('/tx/${tx.assetId.code}/${tx.hash}'),
-      leading: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: MvxColors.surface2,
-          shape: BoxShape.circle,
-          border: Border.all(color: MvxColors.border),
-        ),
-        child: Icon(
-          _txIcon(tx),
-          size: 20,
-          color: incoming ? MvxColors.success : MvxColors.text,
-        ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      leading: IconTile(
+        _txIcon(tx),
+        size: 42,
+        color: incoming ? MvxColors.success : null,
       ),
       title: Text(
         txTitle(l, tx),
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       subtitle: Text(
-        localPending
+        localPending && uncertain
+            ? l.txUncertain
+            : localPending
             ? l.historyLocalPending
             : isInternalCounterparty(tx.counterparty)
             ? '${asset.network} · ${tx.counterparty}'
@@ -96,7 +99,9 @@ class TxTile extends ConsumerWidget {
           Text(
             amount,
             style: TextStyle(
+              fontSize: 14,
               fontWeight: FontWeight.w600,
+              fontFeatures: tabularFigures,
               color: tx.status == TxStatus.failed
                   ? MvxColors.subtle
                   : incoming
@@ -134,6 +139,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   _Filter _filter = _Filter.all;
   AssetId? _asset;
   bool _showHidden = false;
+  bool _shown = false;
 
   bool _matches(ChainTx tx) {
     if (_asset != null && tx.assetId != _asset) return false;
@@ -161,8 +167,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final history = ref.watch(historyProvider);
-    final outbox = ref.watch(outboxProvider);
-    final mode = ref.watch(settingsProvider.select((s) => s.mode));
     final filters = {
       _Filter.all: l.historyAll,
       _Filter.incoming: l.historyFilterIn,
@@ -173,7 +177,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l.historyTitle)),
       body: RefreshIndicator(
-        onRefresh: () => ref.refresh(historyProvider.future),
+        onRefresh: () => ref.refresh(chainHistoryProvider.future),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -224,7 +228,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 SliverToBoxAdapter(
                   child: ErrorPanel(
                     e,
-                    onRetry: () => ref.invalidate(historyProvider),
+                    onRetry: () => ref.invalidate(chainHistoryProvider),
                   ),
                 ),
               ],
@@ -234,11 +238,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 final items = _showHidden
                     ? all
                     : all.where((t) => !isLikelySpam(t)).toList();
-                final local = {
-                  for (final e in outbox)
-                    if (e.mode == mode && e.status == TxStatus.pending)
-                      e.hash.toLowerCase(),
-                };
+                if (!_shown) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) setState(() => _shown = true);
+                  });
+                }
                 final slivers = <Widget>[];
                 if (result.failed.isNotEmpty) {
                   slivers.add(
@@ -267,33 +271,43 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     ),
                   );
                 } else {
+                  // Days and transactions in one flat list; only the visible rows are built.
+                  final rows = <Object>[];
                   String? day;
-                  final rows = <Widget>[];
                   for (final tx in items) {
                     final label = _dayLabel(l, tx.timestamp);
-                    if (label != day) {
-                      day = label;
-                      rows.add(
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                          child: Text(
-                            label,
-                            style: const TextStyle(
-                              color: MvxColors.muted,
-                              fontWeight: FontWeight.w600,
+                    if (label != day) rows.add(day = label);
+                    rows.add(tx);
+                  }
+                  slivers.add(
+                    SliverAnimatedOpacity(
+                      opacity: _shown ? 1 : 0,
+                      duration: MvxMotion.of(context, MvxMotion.base),
+                      sliver: SliverList.builder(
+                        itemCount: rows.length,
+                        itemBuilder: (_, i) => switch (rows[i]) {
+                          final ChainTx tx => TxTile(
+                            tx,
+                            key: ValueKey((tx.assetId, tx.hash)),
+                          ),
+                          final label => Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                '$label',
+                                style: const TextStyle(
+                                  color: MvxColors.muted,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }
-                    rows.add(
-                      TxTile(
-                        tx,
-                        localPending: local.contains(tx.hash.toLowerCase()),
+                        },
                       ),
-                    );
-                  }
-                  slivers.add(SliverList.list(children: rows));
+                    ),
+                  );
                 }
                 if (spam > 0) {
                   slivers.add(
@@ -376,7 +390,7 @@ class TxDetailsScreen extends ConsumerWidget {
               return ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Center(child: AssetAvatar(asset, size: 56)),
+                  Center(child: AssetAvatar(asset, size: 60)),
                   const SizedBox(height: 12),
                   Center(
                     child: Text(
@@ -391,8 +405,21 @@ class TxDetailsScreen extends ConsumerWidget {
                     const SizedBox(height: 16),
                     Notice(l.txDemoHash, tone: NoticeTone.demo),
                   ],
+                  // A demo transaction has no network that could confirm it.
+                  if (!t.simulated) ...[
+                    const SizedBox(height: 20),
+                    MvxCard(
+                      padding: const EdgeInsets.all(16),
+                      child: TxProgress(
+                        status: t.status,
+                        confirmations: entry?.confirmations,
+                        required: entry?.requiredConfirmations,
+                        uncertain: entry?.uncertain ?? false,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
-                  Card(
+                  MvxCard(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -428,15 +455,6 @@ class TxDetailsScreen extends ConsumerWidget {
                           InfoRow(l.txHash, t.hash, copy: true),
                           if (entry?.apiStatus != null)
                             InfoRow(l.txTracked(entry!.apiStatus!), ''),
-                          if (entry?.confirmations != null &&
-                              entry?.requiredConfirmations != null)
-                            InfoRow(
-                              l.txStatus,
-                              l.txConfirmations(
-                                entry!.confirmations!,
-                                entry.requiredConfirmations!,
-                              ),
-                            ),
                         ],
                       ),
                     ),

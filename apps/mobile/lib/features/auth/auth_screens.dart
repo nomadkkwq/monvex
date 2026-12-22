@@ -14,6 +14,7 @@ import '../../state/core_providers.dart';
 import '../../state/wallet_state.dart';
 import '../../ui/common.dart';
 import '../../ui/format.dart';
+import '../../ui/motion.dart';
 import '../../ui/pin_pad.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
@@ -31,6 +32,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   DateTime? _lockedUntil;
   Timer? _ticker;
   bool _bio = false;
+  bool _bioBusy = false;
   BiometricKind _kind = BiometricKind.none;
 
   @override
@@ -99,11 +101,15 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       case VaultLocked(:final until):
         _setLock(until);
       case VaultBiometricUnavailable():
-        setState(() {
-          _bio = false;
-          _error = context.l10n.unlockBiometricFailed;
-        });
+        setState(() => _error = context.l10n.unlockBiometricFailed);
+        unawaited(_recheckBiometrics());
     }
+  }
+
+  /// A cancelled prompt can be repeated; a removed key cannot.
+  Future<void> _recheckBiometrics() async {
+    final on = await ref.read(vaultProvider).biometricsEnabled();
+    if (mounted && !on) setState(() => _bio = false);
   }
 
   Future<void> _pin(String pin) async {
@@ -112,17 +118,16 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   }
 
   Future<void> _biometric() async {
-    final l = context.l10n;
-    final ok = await ref
-        .read(biometricGateProvider)
-        .authenticate(l.unlockBioPrompt(appName));
-    if (!mounted) return;
-    if (!ok) {
-      setState(() => _error = l.unlockBiometricFailed);
-      return;
+    if (_bioBusy) return;
+    _bioBusy = true;
+    try {
+      final r = await ref
+          .read(vaultProvider)
+          .withMnemonicBiometric((_) async {});
+      if (mounted) _handle(r, SecurityEvent.unlockBio);
+    } finally {
+      _bioBusy = false;
     }
-    final r = await ref.read(vaultProvider).withMnemonicBiometric((_) async {});
-    if (mounted) _handle(r, SecurityEvent.unlockBio);
   }
 
   @override
@@ -217,7 +222,7 @@ class _DeleteWalletScreenState extends ConsumerState<DeleteWalletScreen> {
       ),
       body: PageBody(
         bottom: FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: MvxColors.danger),
+          style: dangerButtonStyle,
           onPressed: matches && !_busy ? _delete : null,
           child: Text(l.resetConfirm),
         ),
@@ -236,6 +241,79 @@ class _DeleteWalletScreenState extends ConsumerState<DeleteWalletScreen> {
             autocorrect: false,
             onChanged: (_) => setState(() {}),
             textCapitalization: TextCapitalization.characters,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NameSheet extends ConsumerStatefulWidget {
+  const _NameSheet(this.initial);
+  final String initial;
+
+  @override
+  ConsumerState<_NameSheet> createState() => _NameSheetState();
+}
+
+class _NameSheetState extends ConsumerState<_NameSheet> {
+  late final _name = TextEditingController(text: widget.initial);
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(accountProvider.notifier).rename(_name.text.trim());
+      if (mounted) Navigator.pop(context);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = describeError(context.l10n, e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final name = _name.text.trim();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l.accountEditName,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _name,
+            autofocus: true,
+            maxLength: 80,
+            onChanged: (_) => setState(() => _error = null),
+            decoration: InputDecoration(
+              labelText: l.accountName,
+              errorText: _error,
+            ),
+          ),
+          const SizedBox(height: 12),
+          PrimaryButton(
+            label: l.commonSave,
+            busy: _busy,
+            onPressed: name.isEmpty || name == widget.initial ? null : _save,
           ),
         ],
       ),
@@ -330,13 +408,27 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         child: Text(l.accountSignOut),
                       ),
                       children: [
-                        Card(
+                        MvxCard(
                           child: ListTile(
-                            leading: const CircleAvatar(
-                              child: Icon(Icons.person_rounded),
+                            contentPadding: const EdgeInsets.all(14),
+                            leading: const IconTile(
+                              Icons.person_rounded,
+                              size: 46,
+                              color: MvxColors.accentStrong,
                             ),
                             title: Text(user.displayName ?? user.email),
                             subtitle: Text(l.accountSignedInAs(user.email)),
+                            trailing: IconButton(
+                              tooltip: l.accountEditName,
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => showMvxSheet<void>(
+                                context: context,
+                                isScrollControlled: true,
+                                useSafeArea: true,
+                                builder: (_) =>
+                                    _NameSheet(user.displayName ?? ''),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 16),

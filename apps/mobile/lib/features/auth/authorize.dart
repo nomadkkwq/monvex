@@ -9,6 +9,7 @@ import '../../platform/device_security.dart';
 import '../../state/activity_state.dart';
 import '../../state/core_providers.dart';
 import '../../ui/format.dart';
+import '../../ui/motion.dart';
 import '../../ui/pin_pad.dart';
 import '../../ui/widgets.dart';
 
@@ -61,7 +62,7 @@ Future<T?> _showAuthSheet<T>(
   required Future<VaultResult<T>> Function(String pin) pinAttempt,
   Future<VaultResult<T>> Function()? bioAttempt,
 }) async {
-  final outcome = await showModalBottomSheet<_Outcome<T>>(
+  final outcome = await showMvxSheet<_Outcome<T>>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -106,6 +107,7 @@ class _AuthSheet<T> extends ConsumerStatefulWidget {
 class _AuthSheetState<T> extends ConsumerState<_AuthSheet<T>> {
   String? _error;
   bool _bioEnabled = false;
+  bool _bioBusy = false;
   BiometricKind _bioKind = BiometricKind.none;
   Timer? _ticker;
   DateTime? _lockedUntil;
@@ -165,7 +167,7 @@ class _AuthSheetState<T> extends ConsumerState<_AuthSheet<T>> {
     final l = context.l10n;
     switch (result) {
       case VaultOk<T>(:final value):
-        Navigator.of(context).pop(_Outcome<T>.value(value));
+        _close(_Outcome<T>.value(value));
       case VaultWrongPin<T>(:final attempts, :final lockedUntil):
         unawaited(
           ref
@@ -184,26 +186,32 @@ class _AuthSheetState<T> extends ConsumerState<_AuthSheet<T>> {
     }
   }
 
+  /// The wallet can lock while [action] runs; the router has then already removed this sheet, and a
+  /// plain pop would close whatever screen is there now.
+  void _close(_Outcome<T> outcome) {
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.of(context).pop(outcome);
+    }
+  }
+
   Future<void> _run(Future<VaultResult<T>> Function() attempt) async {
     try {
       await _finish(await attempt());
     } catch (e, st) {
-      if (mounted) Navigator.of(context).pop(_Outcome<T>.error(e, st));
+      _close(_Outcome<T>.error(e, st));
     }
   }
 
   Future<void> _pin(String pin) => _run(() => widget.pinAttempt(pin));
 
   Future<void> _biometric() async {
-    final ok = await ref
-        .read(biometricGateProvider)
-        .authenticate(widget.reason);
-    if (!mounted) return;
-    if (!ok) {
-      setState(() => _error = context.l10n.unlockBiometricFailed);
-      return;
+    if (_bioBusy) return;
+    _bioBusy = true;
+    try {
+      await _run(widget.bioAttempt!);
+    } finally {
+      _bioBusy = false;
     }
-    await _run(widget.bioAttempt!);
   }
 
   @override

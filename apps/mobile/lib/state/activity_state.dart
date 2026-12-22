@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_mode.dart';
@@ -35,6 +36,7 @@ class OutboxEntry {
     this.confirmations,
     this.requiredConfirmations,
     this.read = false,
+    this.uncertain = false,
   });
 
   factory OutboxEntry.fromJson(Map<String, dynamic> j) => OutboxEntry(
@@ -68,6 +70,7 @@ class OutboxEntry {
     confirmations: (j['confirmations'] as num?)?.toInt(),
     requiredConfirmations: (j['requiredConfirmations'] as num?)?.toInt(),
     read: j['read'] == true,
+    uncertain: j['uncertain'] == true,
   );
 
   final String hash;
@@ -95,7 +98,11 @@ class OutboxEntry {
   final int? requiredConfirmations;
   final bool read;
 
+  /// The network never answered the broadcast, so the transfer may or may not exist.
+  final bool uncertain;
+
   OutboxEntry copyWith({
+    bool? uncertain,
     TxStatus? status,
     String? apiTxId,
     String? apiStatus,
@@ -123,6 +130,7 @@ class OutboxEntry {
     confirmations: confirmations ?? this.confirmations,
     requiredConfirmations: requiredConfirmations ?? this.requiredConfirmations,
     read: read ?? this.read,
+    uncertain: uncertain ?? this.uncertain,
   );
 
   ChainTx toChainTx() => ChainTx(
@@ -160,17 +168,25 @@ class OutboxEntry {
     'confirmations': confirmations,
     'requiredConfirmations': requiredConfirmations,
     'read': read,
+    'uncertain': uncertain,
   };
 }
 
 class OutboxNotifier extends Notifier<List<OutboxEntry>> {
   static const storageKey = 'monvex.outbox.v1';
   static const _max = 200;
+
+  /// A TRON transaction can only enter a block before it expires. The app signs none that lives
+  /// longer than [TronConfig.txExpirationMax]; the extra minutes cover clock differences.
+  static const _tronGone = Duration(minutes: 15);
   bool _polling = false;
 
   @override
   List<OutboxEntry> build() {
-    final timer = Timer.periodic(const Duration(seconds: 15), (_) => poll());
+    final timer = Timer.periodic(const Duration(seconds: 15), (_) {
+      final life = WidgetsBinding.instance.lifecycleState;
+      if (life == null || life == AppLifecycleState.resumed) poll();
+    });
     ref.onDispose(timer.cancel);
     final raw = ref.watch(kvStoreProvider).getString(storageKey);
     if (raw == null) return const [];
@@ -220,17 +236,23 @@ class OutboxNotifier extends Notifier<List<OutboxEntry>> {
       final mode = ref.read(settingsProvider).mode;
       final backend = ref.read(walletBackendProvider);
       final api = ref.read(apiClientProvider);
-      final next = [...state];
-      var changed = false;
-      for (var i = 0; i < next.length; i++) {
-        var e = next[i];
+      var balancesChanged = false;
+      for (final original in state) {
+        var e = original;
         if (e.mode != mode) continue;
         if (e.status == TxStatus.pending) {
           try {
             final s = await backend.status(e.assetId, e.hash);
             if (s != e.status) {
-              e = e.copyWith(status: s);
-              changed = true;
+              e = e.copyWith(status: s, uncertain: false);
+              balancesChanged = true;
+            } else if (e.uncertain) {
+              if (await backend.seen(e.assetId, e.hash)) {
+                e = e.copyWith(uncertain: false);
+              } else if (assetInfo(e.assetId).chain == Chain.tron &&
+                  DateTime.now().difference(e.createdAt) > _tronGone) {
+                e = e.copyWith(status: TxStatus.failed, uncertain: false);
+              }
             }
           } catch (_) {
             // Try again on the next tick.
@@ -238,9 +260,10 @@ class OutboxNotifier extends Notifier<List<OutboxEntry>> {
         }
         if (mode == AppMode.testnet &&
             api.hasSession &&
+            !e.uncertain &&
             e.kind == TxKind.transfer) {
           try {
-            if (e.apiTxId == null) {
+            if (e.apiTxId == null && e.apiStatus == null) {
               final t = await api.reportTransaction(
                 assetId: e.assetId.code,
                 from: e.from,
@@ -257,8 +280,7 @@ class OutboxNotifier extends Notifier<List<OutboxEntry>> {
                 confirmations: t.confirmations,
                 requiredConfirmations: t.requiredConfirmations,
               );
-              changed = true;
-            } else if (e.apiStatus == 'pending') {
+            } else if (e.apiTxId != null && e.apiStatus == 'pending') {
               final t = await api.transaction(e.apiTxId!);
               if (t.status != e.apiStatus ||
                   t.confirmations != e.confirmations) {
@@ -267,23 +289,33 @@ class OutboxNotifier extends Notifier<List<OutboxEntry>> {
                   confirmations: t.confirmations,
                   requiredConfirmations: t.requiredConfirmations,
                 );
-                changed = true;
               }
             }
-          } on ApiException {
-            // The API is optional; the wallet keeps working without it.
+          } on ApiException catch (error) {
+            // The API is optional; the wallet keeps working without it. A refusal is final, so the
+            // same report is not sent again every few seconds.
+            if (e.apiTxId == null &&
+                const {400, 409, 422}.contains(error.status)) {
+              e = e.copyWith(apiStatus: 'rejected');
+            }
           }
         }
-        next[i] = e;
+        if (!ref.mounted) return;
+        if (!identical(e, original)) await _merge(e);
       }
-      if (changed && ref.mounted) {
-        state = next;
-        await _save();
-        ref.invalidate(balancesProvider);
-      }
+      if (balancesChanged && ref.mounted) ref.invalidate(balancesProvider);
     } finally {
       _polling = false;
     }
+  }
+
+  /// Applies a poll result to the current list, which may have changed while the network answered.
+  Future<void> _merge(OutboxEntry polled) async {
+    state = [
+      for (final e in state)
+        e.hash == polled.hash ? polled.copyWith(read: e.read) : e,
+    ];
+    await _save();
   }
 }
 

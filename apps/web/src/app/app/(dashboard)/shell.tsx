@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
+import { Icon, type IconName } from "@/components/icon";
 import { Logo } from "@/components/logo";
 import { useApp } from "@/components/providers";
 import { SkeletonRows } from "@/components/ui";
@@ -13,13 +14,13 @@ import { WEB_MODES } from "@/lib/session";
 
 import styles from "./shell.module.css";
 
-const NAV = [
-  { href: "/app/", label: "Overview" },
-  { href: "/app/transactions/", label: "Transactions" },
-  { href: "/app/payment-requests/", label: "Payment requests" },
-  { href: "/app/merchant/", label: "Merchant" },
-  { href: "/app/notifications/", label: "Notifications" },
-  { href: "/app/settings/", label: "Settings" },
+const NAV: { href: string; label: string; icon: IconName }[] = [
+  { href: "/app/", label: "Overview", icon: "overview" },
+  { href: "/app/transactions/", label: "Transactions", icon: "transactions" },
+  { href: "/app/payment-requests/", label: "Payment requests", icon: "request" },
+  { href: "/app/merchant/", label: "Merchant", icon: "merchant" },
+  { href: "/app/notifications/", label: "Notifications", icon: "bell" },
+  { href: "/app/settings/", label: "Settings", icon: "settings" },
 ];
 
 export function DashboardShell({ children }: { children: ReactNode }) {
@@ -50,7 +51,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             const active = item.href === "/app/" ? pathname === "/app/" || pathname === "/app" : pathname.startsWith(item.href.slice(0, -1));
             return (
               <Link key={item.href} href={item.href} className={styles.navItem} aria-current={active ? "page" : undefined}>
-                {item.label}
+                <span className={styles.navLabel}>
+                  <Icon name={item.icon} />
+                  {item.label}
+                </span>
                 {item.label === "Notifications" && (unread.data?.unread ?? 0) > 0 ? (
                   <span className={styles.count} aria-label={`${unread.data?.unread} unread`}>
                     {unread.data?.unread}
@@ -95,7 +99,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <main id="main" className={styles.content}>
-          {auth === "signed-in" ? children : <SkeletonRows rows={5} height={64} />}
+          {auth === "signed-in" ? (
+            <div key={pathname} className="enter">
+              {children}
+            </div>
+          ) : (
+            <SkeletonRows rows={5} height={64} />
+          )}
         </main>
       </div>
     </div>

@@ -34,6 +34,9 @@ abstract interface class WalletBackend {
   });
 
   Future<TxStatus> status(AssetId id, String hash);
+
+  /// Whether the network knows a transaction whose broadcast got no answer.
+  Future<bool> seen(AssetId id, String hash);
 }
 
 /// Last check before signing: the asset can be sent in this mode and the recipient is a valid
@@ -118,6 +121,13 @@ class TestnetBackend implements WalletBackend {
         Chain.tron => tron.status(hash),
         Chain.btc => btc.status(hash),
       };
+
+  @override
+  Future<bool> seen(AssetId id, String hash) => switch (assetInfo(id).chain) {
+    Chain.eth => eth.seen(hash),
+    Chain.tron => tron.seen(hash),
+    Chain.btc => throw const ChainException('UNSUPPORTED'),
+  };
 }
 
 class DemoBackend implements WalletBackend {
@@ -158,4 +168,7 @@ class DemoBackend implements WalletBackend {
 
   @override
   Future<TxStatus> status(AssetId id, String hash) async => ledger.status(hash);
+
+  @override
+  Future<bool> seen(AssetId id, String hash) async => true;
 }

@@ -12,13 +12,27 @@ const phrase =
 
 void main() {
   late MemorySecureStore store;
+  late MemoryBiometricKeyStore bio;
   late DateTime now;
+  late Duration uptime;
   // Cheap scrypt parameters keep tests fast; production parameters are checked separately below.
-  Vault vault() =>
-      Vault(store, clock: () => now, kdf: const KdfParams(1 << 10, 8, 1));
+  Vault vault() => Vault(
+    store,
+    bio,
+    clock: () => now,
+    uptime: () => uptime,
+    kdf: const KdfParams(1 << 10, 8, 1),
+  );
+
+  void pass(Duration d) {
+    now = now.add(d);
+    uptime += d;
+  }
 
   setUp(() {
     store = MemorySecureStore();
+    bio = MemoryBiometricKeyStore();
+    uptime = Duration.zero;
     now = DateTime.utc(2026, 12, 18, 12);
   });
 
@@ -52,6 +66,8 @@ void main() {
     expect(lockoutFor(4), isNull);
     expect(lockoutFor(5), const Duration(minutes: 1));
     expect(lockoutFor(12), const Duration(minutes: 15));
+    expect(lockoutFor(15), const Duration(hours: 1));
+    expect(lockoutFor(40), const Duration(hours: 24));
   });
 
   test('create stores only ciphertext and the public addresses', () async {
@@ -104,10 +120,60 @@ void main() {
       reason: 'right PIN is refused while locked',
     );
 
-    now = now.add(const Duration(minutes: 2));
+    pass(const Duration(minutes: 2));
     expect(await v.verifyPin('483915'), isA<VaultOk<void>>());
     expect((await v.lockState()).attempts, 0);
   });
+
+  test('an attempt is counted before the key is derived', () async {
+    final v = vault();
+    await v.create(mnemonic: phrase, pin: '483915');
+    final pending = v.verifyPin('111999');
+    // Let the storage writes run, but not the derivation in its isolate.
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.value();
+    }
+    expect(store.values['monvex.pin.attempts.v1'], '1');
+    await pending;
+  });
+
+  test('parallel guesses are counted one by one', () async {
+    final v = vault();
+    await v.create(mnemonic: phrase, pin: '483915');
+    final results = await Future.wait([
+      for (var i = 0; i < 8; i++) v.verifyPin('11199$i'),
+    ]);
+    expect(results.whereType<VaultWrongPin<void>>(), hasLength(5));
+    expect(results.whereType<VaultLocked<void>>(), hasLength(3));
+  });
+
+  test('moving the clock does not shorten a lock while the app runs', () async {
+    final v = vault();
+    await v.create(mnemonic: phrase, pin: '483915');
+    for (var i = 0; i < 5; i++) {
+      await v.verifyPin('111999');
+    }
+    now = now.add(const Duration(days: 1)); // changed in Settings: uptime stays
+    expect(await v.verifyPin('483915'), isA<VaultLocked<void>>());
+    pass(const Duration(minutes: 2));
+    expect(await v.verifyPin('483915'), isA<VaultOk<void>>());
+  });
+
+  test(
+    'moving the clock back restarts the lock instead of extending it',
+    () async {
+      final v = vault();
+      await v.create(mnemonic: phrase, pin: '483915');
+      for (var i = 0; i < 5; i++) {
+        await v.verifyPin('111999');
+      }
+      now = now.subtract(const Duration(days: 365));
+      final locked = await v.lockState();
+      expect(locked.lockedUntil, now.add(const Duration(minutes: 1)));
+      pass(const Duration(minutes: 2));
+      expect(await v.verifyPin('483915'), isA<VaultOk<void>>());
+    },
+  );
 
   test('a malformed PIN is a wrong PIN, not a crash', () async {
     final v = vault();
@@ -151,8 +217,57 @@ void main() {
       );
       await v.disableBiometrics();
       expect(await v.biometricsEnabled(), isFalse);
+      expect(bio.value, isNull);
     },
   );
+
+  test('the biometric key never reaches ordinary storage', () async {
+    final v = vault();
+    await v.create(mnemonic: phrase, pin: '483915');
+    await v.enableBiometrics('483915');
+    expect(bio.value, isNotNull);
+    expect(store.values.values.join(), isNot(contains(bio.value!)));
+  });
+
+  test(
+    'without a biometric match nothing opens, and the PIN still works',
+    () async {
+      final v = vault();
+      await v.create(mnemonic: phrase, pin: '483915');
+      await v.enableBiometrics('483915');
+      bio.refuse = true;
+      expect(
+        await v.withMnemonicBiometric((m) async => m),
+        isA<VaultBiometricUnavailable<String>>(),
+      );
+      expect(
+        await v.biometricsEnabled(),
+        isTrue,
+        reason: 'a cancel is not fatal',
+      );
+      bio.invalidated = true;
+      await v.withMnemonicBiometric((m) async => m);
+      expect(await v.biometricsEnabled(), isFalse, reason: 'new enrolment');
+      expect(await v.verifyPin('483915'), isA<VaultOk<void>>());
+    },
+  );
+
+  test('a refused prompt leaves biometrics off', () async {
+    final v = vault();
+    await v.create(mnemonic: phrase, pin: '483915');
+    bio.refuse = true;
+    expect(
+      await v.enableBiometrics('483915'),
+      isA<VaultBiometricUnavailable<void>>(),
+    );
+    expect(await v.biometricsEnabled(), isFalse);
+  });
+
+  test('the unprotected biometric key of earlier builds is deleted', () async {
+    store.values['monvex.bio.kek.v1'] = 'old';
+    await vault().hasWallet();
+    expect(store.values, isEmpty);
+  });
 
   test('tampered ciphertext is rejected', () async {
     final v = vault();

@@ -1,11 +1,15 @@
 // Shared widget-test harness: the real app with in-memory storage, no network, no biometrics.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monvex/app/app.dart';
+import 'package:monvex/app/router.dart';
+import 'package:monvex/core/api/api_client.dart';
+import 'package:monvex/core/chain/wallet_backend.dart';
 import 'package:monvex/core/security/secure_store.dart';
 import 'package:monvex/core/security/vault.dart';
 import 'package:monvex/core/storage/kv_store.dart';
@@ -28,7 +32,7 @@ class NoBiometrics implements BiometricGate {
   Future<BiometricKind> available() async => BiometricKind.none;
 
   @override
-  Future<bool> authenticate(String reason) async => false;
+  Future<bool> confirmEnrolment(String reason) async => false;
 }
 
 /// No network in widget tests: every request fails like an offline phone.
@@ -47,17 +51,95 @@ class Offline implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Answers by path; anything else is 404.
+class FakeApi implements HttpClientAdapter {
+  FakeApi(this.routes);
+  final Map<String, Object? Function(RequestOptions)> routes;
+  final requests = <String>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions o,
+    Stream<List<int>>? body,
+    Future<void>? cancel,
+  ) async {
+    requests.add(
+      '${o.method} ${o.uri.path}${o.uri.query.isEmpty ? '' : '?'}${o.uri.query}',
+    );
+    for (final e in routes.entries) {
+      if (o.uri.path.endsWith(e.key) || o.uri.path.contains('${e.key}/')) {
+        return ResponseBody.fromString(
+          jsonEncode(e.value(o)),
+          200,
+          headers: {
+            'content-type': ['application/json'],
+          },
+        );
+      }
+    }
+    return ResponseBody.fromString('{}', 404);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// Prices with 24h changes and a chart whose last point equals the current price.
+FakeApi marketApi() {
+  const usd = {
+    'ethereum': (3000.0, 2.0),
+    'tron': (0.25, -4.0),
+    'tether': (1.0, 0.0),
+    'bitcoin': (90000.0, 1.0),
+  };
+  return FakeApi({
+    '/market/prices': (_) => {
+      'source': 'coingecko',
+      'synthetic': false,
+      'as_of': '2026-12-22T10:00:00Z',
+      'assets': [
+        for (final e in usd.entries)
+          {
+            'coingecko_id': e.key,
+            'prices': {'usd': '${e.value.$1}'},
+            'change_24h_pct': '${e.value.$2}',
+          },
+      ],
+    },
+    '/market/charts': (o) {
+      final price = usd[o.uri.pathSegments.last]!.$1;
+      return {
+        'synthetic': false,
+        'points': [
+          for (var i = 0; i <= 80; i++)
+            [
+              1766300000000 + i * 3600000,
+              '${price * (1 + 0.04 * math.sin(i / 9) * (80 - i) / 80 - 0.03 * (80 - i) / 80)}',
+            ],
+        ],
+      };
+    },
+  });
+}
+
 class Harness {
-  Harness({String mode = 'DEMO', String? locale}) {
+  Harness({String mode = 'DEMO', String? locale, this.backend, this.api}) {
     kv.values['monvex.settings.v1'] = jsonEncode({
       'mode': mode,
       'locale': locale,
     });
   }
 
+  /// Replaces the network or the demo ledger.
+  final WalletBackend? backend;
+
+  /// Answers MONVEX API requests. Without it the build has no API address.
+  final HttpClientAdapter? api;
+
   final store = MemorySecureStore();
   final kv = MemoryKvStore();
-  late final vault = Vault(store, kdf: const KdfParams(1 << 10, 8, 1));
+  final bioKey = MemoryBiometricKeyStore();
+  late final vault = Vault(store, bioKey, kdf: const KdfParams(1 << 10, 8, 1));
 
   Future<void> pump(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1170, 2532);
@@ -70,6 +152,18 @@ class Harness {
           secureStoreProvider.overrideWithValue(store),
           vaultProvider.overrideWithValue(vault),
           biometricGateProvider.overrideWithValue(NoBiometrics()),
+          if (api != null)
+            apiClientProvider.overrideWith(
+              (ref) => ApiClient(
+                baseUrl: 'https://api.test/v1',
+                store: store,
+                mode: () => ref.read(settingsProvider).mode,
+                dio: Dio(BaseOptions(baseUrl: 'https://api.test/v1'))
+                  ..httpClientAdapter = api!,
+              ),
+            ),
+          if (backend != null)
+            walletBackendProvider.overrideWithValue(backend!),
           httpProvider.overrideWithValue(Dio()..httpClientAdapter = Offline()),
         ],
         child: const MonvexApp(),
@@ -77,6 +171,12 @@ class Harness {
     );
     await settle(tester);
   }
+
+  ProviderContainer container(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(MonvexApp)));
+
+  void go(WidgetTester tester, String location) =>
+      container(tester).read(routerProvider).go(location);
 
   /// Unmounts the app so periodic timers (outbox polling, animations) are cancelled.
   Future<void> dispose(WidgetTester tester) async {
@@ -94,6 +194,15 @@ Future<void> settle(WidgetTester tester, {int rounds = 8}) async {
     );
     await tester.pump(const Duration(milliseconds: 120));
   }
+}
+
+/// Key derivation runs in a fresh isolate, which is slow to start in debug builds: wait for the result
+/// instead of for a fixed time.
+Future<void> settleUntil(WidgetTester tester, bool Function() done) async {
+  for (var i = 0; i < 80 && !done(); i++) {
+    await settle(tester, rounds: 1);
+  }
+  await settle(tester, rounds: 2);
 }
 
 Future<void> enterPin(WidgetTester tester, String value) async {

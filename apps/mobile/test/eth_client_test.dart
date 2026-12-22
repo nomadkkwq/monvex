@@ -149,7 +149,7 @@ void main() {
   });
 
   test(
-    'a node that returns a different hash is treated as tampering',
+    'a node that returns a different hash is not believed: follow our own hash',
     () async {
       final node = FakeNode(
         (url, method, params) => method == 'eth_sendRawTransaction'
@@ -159,10 +159,11 @@ void main() {
       await expectLater(
         client(node).send(key, from, to, BigInt.one, fee),
         throwsA(
-          isA<ChainException>().having(
-            (e) => e.code,
-            'code',
-            'BROADCAST_MISMATCH',
+          // The node did take the transaction, so "failed" would invite a second payment.
+          isA<BroadcastUnknown>().having(
+            (e) => e.hash,
+            'hash',
+            isNot('0x${'00' * 32}'),
           ),
         ),
       );
@@ -214,6 +215,25 @@ void main() {
       );
     },
   );
+
+  test('no answer to a broadcast is "unknown", never "failed"', () async {
+    final node = FakeNode(
+      (url, method, params) => method == 'eth_sendRawTransaction'
+          ? 503
+          : sepolia(url, method, params),
+    );
+    final client = EthClient(Dio()..httpClientAdapter = node);
+    await expectLater(
+      client.send(key, from, to, BigInt.from(1000), fee),
+      throwsA(
+        isA<BroadcastUnknown>().having(
+          (e) => e.hash,
+          'hash',
+          matches(RegExp(r'^0x[0-9a-f]{64}$')),
+        ),
+      ),
+    );
+  });
 
   test('receipt status maps to pending, confirmed and failed', () async {
     Object? receipt;

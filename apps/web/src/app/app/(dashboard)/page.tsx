@@ -4,9 +4,11 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 
+import { PriceChart, RangePicker } from "@/components/price-chart";
 import { useApp } from "@/components/providers";
 import { CopyButton, EmptyState, ErrorState, PageHeader, Skeleton, SkeletonRows, StatusBadge, errorMessage } from "@/components/ui";
-import type { Asset, Wallet } from "@/lib/api/types";
+import type { Asset, ChartRange, Wallet } from "@/lib/api/types";
+import { combineSeries, parseSeries } from "@/lib/chart";
 import { formatCrypto, formatFiat, shortAddress } from "@/lib/format";
 
 import styles from "./dashboard.module.css";
@@ -57,6 +59,8 @@ export default function OverviewPage() {
     return totals;
   }, [balances]);
 
+  // An address or a coin that did not load is missing from the sum, and the page has to say so.
+  const incomplete = balances.some((q) => q.isError || q.data?.balances.some((b) => b.balance_display === null));
   const total = [...holdings.entries()].reduce((sum, [id, h]) => sum + h.amount * (priceOf.get(id) ?? 0), 0);
   const balancesLoading = balances.some((q) => q.isLoading);
   const networkName = (id: string) => networks.data?.find((n) => n.id === id)?.name ?? id;
@@ -78,12 +82,18 @@ export default function OverviewPage() {
           ) : wallets.isLoading || balancesLoading || prices.isLoading ? (
             <Skeleton width={220} height={44} />
           ) : (
-            <p className={`${styles.total} tabular`}>{formatFiat(total, fiat)}</p>
+            <p className={`${styles.total} tabular enter`}>{prices.data ? formatFiat(total, fiat) : "—"}</p>
           )}
+          {mode !== "DEMO" && incomplete ? (
+            <p className={styles.incomplete} role="status">
+              Some balances could not be loaded, so the total is incomplete.
+            </p>
+          ) : null}
           {prices.data ? (
             <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
               Prices: {prices.data.synthetic ? "synthetic demo prices" : prices.data.source} ·{" "}
               {new Date(prices.data.as_of).toLocaleTimeString()}
+              {mode === "TESTNET" ? ". Test coins have no real value; this is what the same amount would cost." : null}
             </p>
           ) : prices.isError ? (
             <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
@@ -100,6 +110,10 @@ export default function OverviewPage() {
           </Link>
         </div>
       </section>
+
+      {mode !== "DEMO" && holdings.size > 0 && !incomplete ? (
+        <HoldingsChart holdings={holdings} assets={assets.data ?? []} fiat={fiat} />
+      ) : null}
 
       {mode !== "DEMO" ? (
         <section className="card" aria-labelledby="holdings-title" style={{ marginTop: 20 }}>
@@ -202,6 +216,54 @@ export default function OverviewPage() {
   );
 }
 
+function HoldingsChart({ holdings, assets, fiat }: { holdings: Map<string, { amount: number }>; assets: Asset[]; fiat: string }) {
+  const { api, mode } = useApp();
+  const [range, setRange] = useState<ChartRange>("1W");
+  const amounts = new Map<string, number>();
+  for (const [id, { amount }] of holdings) {
+    const coin = assets.find((a) => a.id === id)?.coingecko_id;
+    if (coin && amount > 0) amounts.set(coin, (amounts.get(coin) ?? 0) + amount);
+  }
+  const coins = [...amounts];
+  const charts = useQueries({
+    queries: coins.map(([coin]) => ({
+      queryKey: ["chart", mode, coin, fiat, range],
+      queryFn: async () => parseSeries(await api.chart(coin, fiat, range)),
+      staleTime: 120_000,
+    })),
+  });
+  if (coins.length === 0) return null;
+
+  const failed = charts.find((c) => c.isError);
+  const ready = charts.every((c) => c.data);
+  const series = ready ? combineSeries(coins.map(([, amount], i) => ({ amount, series: charts[i]!.data! }))) : null;
+  return (
+    <section className="card enter" aria-labelledby="chart-title" style={{ marginTop: 20 }}>
+      <div className={styles.chartHead}>
+        <div>
+          <h2 id="chart-title" className={styles.cardTitle}>
+            Value over time
+          </h2>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Today&apos;s holdings at past prices. Not a record of your past balances.
+          </p>
+        </div>
+        <RangePicker value={range} onChange={setRange} />
+      </div>
+      {failed ? (
+        <ErrorState error={failed.error} onRetry={() => charts.forEach((c) => c.isError && void c.refetch())} />
+      ) : series === null ? (
+        <Skeleton height={210} />
+      ) : series.points.length < 2 ? (
+        <EmptyState title="No price history for this period" />
+      ) : (
+        <PriceChart series={series} range={range} currency={fiat} />
+      )}
+      {series?.synthetic ? <p className={styles.synthetic}>Simulated demo prices, not market data.</p> : null}
+    </section>
+  );
+}
+
 function AddWatchAddress({ wallets, networks }: { wallets: Wallet[]; networks: { id: string; name: string }[] }) {
   const { api, mode } = useApp();
   const queryClient = useQueryClient();
@@ -233,7 +295,7 @@ function AddWatchAddress({ wallets, networks }: { wallets: Wallet[]; networks: {
   }
   return (
     <form
-      className={styles.inlineForm}
+      className={`${styles.inlineForm} enter`}
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         add.mutate();

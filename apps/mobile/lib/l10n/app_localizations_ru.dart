@@ -13,6 +13,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get accountDisplayName => 'Имя (необязательно)';
 
   @override
+  String get accountEditName => 'Изменить имя';
+
+  @override
   String get accountEmail => 'E-mail';
 
   @override
@@ -23,6 +26,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get accountInvalidEmail => 'Введите корректный e-mail.';
+
+  @override
+  String get accountName => 'Имя';
 
   @override
   String get accountNoAccount => 'Без аккаунта';
@@ -251,6 +257,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get changePinTitle => 'Смена PIN';
 
   @override
+  String get chartHigh => 'Максимум';
+
+  @override
+  String get chartHoldingsNote =>
+      'Сегодняшние активы по прошлым ценам. Это не история вашего баланса.';
+
+  @override
+  String get chartLow => 'Минимум';
+
+  @override
+  String get chartNoApi =>
+      'Для графика нужен MONVEX API, а в этой сборке его адрес не задан.';
+
+  @override
+  String chartSummary(
+    Object range,
+    Object from,
+    Object to,
+    Object low,
+    Object high,
+  ) {
+    return 'График, $range: от $from до $to. Минимум $low, максимум $high.';
+  }
+
+  @override
   String get commonBack => 'Назад';
 
   @override
@@ -258,6 +289,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get commonClose => 'Закрыть';
+
+  @override
+  String get commonConnecting => 'Подключение…';
 
   @override
   String get commonContinue => 'Продолжить';
@@ -288,6 +322,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get commonUsePin => 'Ввести PIN';
+
+  @override
+  String get confirmAction => 'Вы подписываете';
+
+  @override
+  String get confirmActionCoin => 'Перевод монет';
+
+  @override
+  String confirmActionToken(Object contract) {
+    return 'Перевод токена: transfer() контракта $contract. Никто не получает права тратить ваши токены.';
+  }
 
   @override
   String get confirmActivation =>
@@ -334,6 +379,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get confirmTotal => 'Итого';
+
+  @override
+  String confirmUnresolved(Object amount, Object to) {
+    return 'На прошлый перевод $amount на адрес $to сеть не ответила. Он ещё может пройти. Повторная отправка может списать деньги дважды.';
+  }
+
+  @override
+  String get confirmUnresolvedCheck =>
+      'Понимаю и хочу отправить ещё один перевод';
 
   @override
   String get contactsAdd => 'Добавить контакт';
@@ -576,6 +630,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeBuy => 'Купить';
 
   @override
+  String homeChange24h(Object change) {
+    return '$change за 24 ч';
+  }
+
+  @override
   String get homeChartDemo =>
       'Демо-курс: CoinGecko недоступен, график построен по модели';
 
@@ -601,6 +660,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeHideBalance => 'Скрыть баланс';
+
+  @override
+  String get homeLastKnown => 'Последнее известное значение, не обновлено';
 
   @override
   String get homeNoActivity => 'Операций пока нет';
@@ -780,6 +842,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get legalTermsTitle => 'Условия использования';
+
+  @override
+  String get lockWalletNow => 'Заблокировать кошелёк';
 
   @override
   String get modeBlocked => 'Заблокирован';
@@ -1178,6 +1243,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get resultSent => 'Отправлено';
 
   @override
+  String get resultUnknown => 'Сеть не ответила';
+
+  @override
+  String get resultUnknownHistory => 'Открыть историю';
+
+  @override
+  String get resultUnknownText =>
+      'Перевод подписан и передан, но ответа от сети нет. Он ещё может пройти. Пока не отправляйте его снова: MONVEX продолжает проверять и покажет результат в истории.';
+
+  @override
   String get scanAllow => 'Разрешить камеру';
 
   @override
@@ -1202,7 +1277,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get securityBiometricNote =>
-      'Вход по биометрии — проверка внутри приложения. Она открывает ключ из хранилища платформы; операционная система не привязывает этот ключ к отпечатку или лицу.';
+      'Операционная система отдаёт ключ кошелька только после совпадения отпечатка или лица. Если добавить новый отпечаток или лицо, вход по биометрии отключится до ввода PIN.';
 
   @override
   String get securityBrowser => 'Браузер';
@@ -1658,6 +1733,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get txStatus => 'Статус';
 
   @override
+  String get txStepConfirmed => 'Подтверждено сетью';
+
+  @override
+  String get txStepFailed => 'Сеть отклонила транзакцию';
+
+  @override
+  String get txStepIncluded => 'Включено в блок';
+
+  @override
+  String get txStepSent => 'Отправлено в сеть';
+
+  @override
   String get txTitle => 'Транзакция';
 
   @override
@@ -1670,6 +1757,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txType => 'Тип';
+
+  @override
+  String get txUncertain => 'Проверяем, дошёл ли перевод до сети';
 
   @override
   String unlockBioPrompt(Object app) {

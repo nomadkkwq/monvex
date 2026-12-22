@@ -11,6 +11,15 @@ const legacySchemes = ['qalqan'];
 /// Empty means "not configured": account features show NOT_CONFIGURED and prices are hidden.
 const apiBaseUrl = String.fromEnvironment('MONVEX_API_URL');
 
+/// [url] if it may be used, otherwise empty (which reads as "not configured"). A release build talks
+/// to the API over HTTPS only; plain HTTP is for a development server.
+String checkedApiUrl(String url, {required bool release}) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.host.isEmpty) return '';
+  if (uri.scheme == 'https') return url;
+  return uri.scheme == 'http' && !release ? url : '';
+}
+
 class EthConfig {
   static const chainId = 11155111;
   static const rpcUrls = [
@@ -50,11 +59,16 @@ class SecurityConfig {
 
   /// (attempts, lock duration), most severe first.
   static const lockouts = <(int, Duration)>[
+    (20, Duration(hours: 24)),
+    (15, Duration(hours: 1)),
     (10, Duration(minutes: 15)),
     (5, Duration(minutes: 1)),
   ];
   static const autoLockOptions = <int>[0, 60, 300];
   static const defaultAutoLockSeconds = 60;
+
+  /// "Lock immediately" applies to leaving the app. On screen, one minute without a touch is the least.
+  static const minIdleLockSeconds = 60;
   static const resetWords = {
     'ru': 'УДАЛИТЬ',
     'en': 'DELETE',

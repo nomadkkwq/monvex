@@ -1,25 +1,28 @@
 # MONVEX migration status
 
-Branch: `migration/monvex-platform`. **Nothing is committed.** The legacy Expo app (`app/`, `src/`)
+Branch: `migration/monvex-platform`. The migration is in commit `3f985b5`; **the design, performance and security upgrade that followed is not committed, and nothing is pushed.** The legacy Expo app (`app/`, `src/`)
 is untouched and still the only build that has run on phones. User changes kept as they were:
 `index.ts`, `public/demo.html`, `src/ui/webScrollbar.ts`. Old drafts moved with `git mv` to
 `docs/legacy/`.
 
-Last updated: 2026-12-19.
+Last updated: 2026-12-23.
 
 ## Checks run on the final tree
 
+Run on 2026-12-23.
+
 | Part | Command | Result |
 | --- | --- | --- |
-| Backend | `pytest -q` (SQLite) | 110 passed |
-| Backend | `ruff check .`, `ruff format --check .` | clean |
-| Backend | `mypy app` (strict) | no issues in 72 files |
-| Backend | `pytest -q` on PostgreSQL 18, coverage, Alembic up/down | run on 2026-12-18 (110 passed, 88 %); backend code unchanged since |
-| Web | `npm run check` (tsc, ESLint, vitest, build) | clean; 50 tests passed; 18 static routes |
-| Web | Lighthouse, measured 2026-12-18 (see `PERFORMANCE.md`) | landing mobile 98, `/pay` mobile 96; `/pay` mobile LCP 2.57 s misses the 2.5 s target |
-| Mobile | `dart format --set-exit-if-changed lib test` | clean |
-| Mobile | `flutter analyze` | no issues |
-| Mobile | `flutter test` | 91 passed |
+| Backend | `pytest -q` (SQLite) | 131 passed, 1 skipped (needs row locks) |
+| Backend | `pytest -q` (PostgreSQL 18) | 132 passed |
+| Backend | `ruff check .`, `ruff format --check .`, `mypy app` | clean |
+| Backend | Alembic up, down, up and `alembic check` on PostgreSQL | OK (2026-12-22) |
+| Web | `npm run check` (tsc, ESLint, vitest, build) | clean; 57 tests passed |
+| Web | every page opened in Chrome against the local API and live testnet data | no script policy violations |
+| Mobile | `dart format`, `flutter analyze` | clean |
+| Mobile | `flutter test` | 116 passed |
+| Dependencies | `pip-audit`, `npm audit`, `tools/security/osv_pub.py` | no known vulnerabilities in the backend, web and mobile. The legacy Expo app has 19 |
+| Secrets | `tools/security/secret_scan.py` | nothing new |
 | Mobile | `flutter build apk` / iOS build | **not run**: no Android SDK; iOS needs macOS |
 | CI | `.github/workflows/ci.yml` | **not run** (needs GitHub Actions) |
 | Infra | `infra/docker-compose.yml` | **not run** (Docker not installed here) |
@@ -33,6 +36,17 @@ Last updated: 2026-12-19.
 | Mobile `apps/mobile` | Flutter app with every required screen: splash, onboarding, account sign-in/registration, wallet creation, phrase, verification, import, PIN, biometrics, unlock, dashboard, portfolio, asset details, send (confirm, PIN, result), receive (QR, payment link), QR scanner, history, transaction details, swap, buy, sell, currency, language, security, change PIN, show phrase, mode, notifications, delete wallet |
 | Mobile wallet core | BIP-39/32 with the legacy derivation paths, address checks, EIP-1559 signing, TRON transaction verification and signing, PIN vault (scrypt + AES-256-GCM in secure storage), Sepolia/Nile/Testnet4 clients, demo ledger, payment links, API client |
 | Docs | `PROJECT_AUDIT.md`, `NEW_ARCHITECTURE.md`, `FEATURE_MAPPING.md`, `PERFORMANCE.md`, `SECURITY.md`, `api/README.md`, app READMEs, env examples (`apps/backend/.env.example`, `apps/web/.env.example`, `apps/mobile/config/dart_defines.example.json`) |
+
+## Design, performance and security upgrade (2026-12-22 and 23)
+
+| Area | What changed |
+| --- | --- |
+| Design | One set of colours, radii, spacing and timing for the app (`apps/mobile/lib/ui/theme.dart`, `motion.dart`) and the web (`apps/web/src/app/globals.css`). Price charts, transaction progress, offline and connecting states, last known balances marked as such |
+| Motion | 120, 220 and 340 ms, one curve, off when the system asks for reduced motion. Amounts never count up or down |
+| Security | All findings of [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) except W3, which is accepted for now |
+| Performance | Measured in [`PERFORMANCE_AUDIT.md`](PERFORMANCE_AUDIT.md) |
+| Database | Migration `0002`: remembered refresh tokens, one transaction per payment request, two indexes. If two existing requests share a transaction the migration stops, and someone has to look at them |
+| CI | New job `scan`: package vulnerabilities and secrets |
 
 ## By environment
 
@@ -49,28 +63,27 @@ Last updated: 2026-12-19.
 | Buy, sell, swap, bank payments, Apple Pay / Google Pay with real providers | `NOT_CONFIGURED`; need licensed partners |
 | BTC sending | Needs UTXO selection and PSBT signing |
 | Address book (contacts) | Legacy only |
-| Price charts and the analytics cash-flow view | Legacy only; the API has `GET /market/charts/{id}` |
+| Analytics cash-flow view | Legacy only |
 | Light / system theme | The Flutter app is dark only |
-| Profile editing in the app | API supports `PATCH /me` |
 | Push notifications | Token endpoint exists; no delivery provider; the app does not register |
 | OS deep links (payment links opening the app from the camera) | Links work through the in-app scanner; App Links / Universal Links need a real domain |
-| Hardware-bound biometric key, certificate pinning, root/jailbreak detection | See `SECURITY.md` |
-| Web: hosting security headers, `httpOnly`-cookie sessions | See `SECURITY.md` |
-| Chinese and Arabic for the 62 new mobile strings | Fall back to English |
+| Certificate pinning, root/jailbreak detection | See `SECURITY.md` |
+| Web: a host that uses the ready headers, `httpOnly`-cookie sessions | See `SECURITY.md` |
+| Chinese and Arabic for the new mobile strings | Fall back to English |
 | Importing legacy app data | Not planned: users restore with the phrase. Legacy settings, demo balances and contacts do not carry over |
 
 ## Exact next steps
 
 1. Install the Android SDK (Android Studio), run `flutter build apk --debug` in `apps/mobile`, then on a
    phone: create and import a wallet, send Sepolia ETH and Nile TRX/USDT from faucets, scan a QR, check
-   FLAG_SECURE on the phrase screens, biometrics and auto-lock. Repeat on iOS with Xcode.
+   FLAG_SECURE on the phrase screens, auto-lock, and biometrics (after adding a new finger the app must ask for the
+   PIN). Cut the connection during a send: the app must say the result is unknown. Repeat on iOS with Xcode.
 2. Run the backend locally (`infra/docker-compose.yml` or a local PostgreSQL), build the app with
    `--dart-define-from-file=config/dart_defines.json`, sign in, send a testnet transfer and confirm the
    server moves it from `pending` to `confirmed`.
 3. Push the branch (after review) and check the first CI run.
-4. Port contacts, price charts and the analytics view; add light theme if still wanted.
-5. Replace the biometric key storage with a key created under biometric access control
-   (Android Keystore `setUserAuthenticationRequired`, iOS Secure Enclave), then re-test the vault.
+4. Port contacts and the analytics view; add light theme if still wanted.
+5. Work through [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md).
 6. Retire the Expo app only after steps 1–2 pass on real devices.
 
 ## Decisions recorded
@@ -83,6 +96,6 @@ Last updated: 2026-12-19.
 
 ## Production blockers
 
-Mainnet configuration and reliable RPC providers; licensed partners for fiat and exchange; a
-hardware-bound key for biometric unlock; an external security audit; the official bundle id
+See [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md). In short: mainnet configuration and reliable RPC
+providers; licensed partners for fiat and exchange; biometrics checked on real phones; an external security audit; the official bundle id
 (`com.monvex.monvex` is a placeholder); legal review and licences; device testing and store builds.

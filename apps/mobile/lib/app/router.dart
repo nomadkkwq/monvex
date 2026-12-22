@@ -12,6 +12,7 @@ import '../features/setup/setup_screens.dart';
 import '../features/trade/trade_screens.dart';
 import '../features/wallet/wallet_screens.dart';
 import '../state/wallet_state.dart';
+import '../ui/motion.dart';
 import '../ui/widgets.dart';
 
 const _setupPaths = {
@@ -112,8 +113,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       page('/unlock', (_) => const UnlockScreen()),
       page('/reset', (_) => const DeleteWalletScreen(requirePin: false)),
       page('/pay', (_) => const SplashScreen()),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (_, _, shell) => _TabShell(shell),
+        navigatorContainerBuilder: (_, shell, children) =>
+            TabFade(index: shell.currentIndex, children: children),
         branches: [
           StatefulShellBranch(
             routes: [page('/wallet', (_) => const DashboardScreen())],
@@ -200,32 +203,40 @@ class _TabShell extends StatelessWidget {
     final l = context.l10n;
     return Scaffold(
       body: shell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
-            label: l.tabsWallet,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.pie_chart_outline_rounded),
-            selectedIcon: const Icon(Icons.pie_chart_rounded),
-            label: l.tabsPortfolio,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.receipt_long_outlined),
-            selectedIcon: const Icon(Icons.receipt_long_rounded),
-            label: l.tabsHistory,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings_rounded),
-            label: l.tabsSettings,
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Color(0x14FFFFFF))),
+        ),
+        child: NavigationBar(
+          animationDuration: MvxMotion.of(context, MvxMotion.slow),
+          selectedIndex: shell.currentIndex,
+          onDestinationSelected: (i) {
+            if (i != shell.currentIndex) Haptics.select();
+            shell.goBranch(i, initialLocation: i == shell.currentIndex);
+          },
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.account_balance_wallet_outlined),
+              selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
+              label: l.tabsWallet,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.pie_chart_outline_rounded),
+              selectedIcon: const Icon(Icons.pie_chart_rounded),
+              label: l.tabsPortfolio,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.receipt_long_outlined),
+              selectedIcon: const Icon(Icons.receipt_long_rounded),
+              label: l.tabsHistory,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.settings_outlined),
+              selectedIcon: const Icon(Icons.settings_rounded),
+              label: l.tabsSettings,
+            ),
+          ],
+        ),
       ),
     );
   }

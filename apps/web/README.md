@@ -30,14 +30,14 @@ The API must allow the web origin in `MONVEX_CORS_ORIGINS`.
 
 ## Checks
 
-These were run on 2026-12-18:
+These were run on 2026-12-23:
 
 | Command | Result |
 |---|---|
 | `npm run typecheck` | `tsc --noEmit`: clean |
 | `npm run lint` | ESLint (`eslint-config-next` core-web-vitals + TypeScript): clean |
-| `npm test` | Vitest, 50 tests: formatting, amount validation, API client (error envelope, single-flight token refresh, idempotency headers, public endpoints sending no token), components, and an API contract test against `docs/api/openapi.json` |
-| `npm run build` | 18 static routes |
+| `npm test` | Vitest, 57 tests: formatting, chart data, amount validation, API client (error envelope, single-flight token refresh, idempotency headers, public endpoints sending no token), components, and an API contract test against `docs/api/openapi.json` |
+| `npm run build` | 18 static routes, then the security policy is written into every page |
 
 Lighthouse results and the measurement method are in [`docs/PERFORMANCE.md`](../../docs/PERFORMANCE.md).
 
@@ -49,6 +49,6 @@ Lighthouse results and the measurement method are in [`docs/PERFORMANCE.md`](../
   - Script on this origin could read it. That is why the site loads no third-party scripts and ships a Content-Security-Policy. See `docs/SECURITY.md` for the planned cookie-based backend-for-frontend.
 - **Static hosting must:**
   - compress responses (Brotli or gzip);
-  - send the CSP from `src/app/layout.tsx` as a real HTTP header (the `<meta>` version cannot cover `frame-ancestors`);
-  - add `X-Content-Type-Options: nosniff` and `Referrer-Policy`.
+  - send the headers from `out/_headers` (Netlify and Cloudflare Pages read the file themselves) or `deploy/nginx.conf`. The script policy is already in every page;
+  - publish `out/` unchanged: a host that rewrites inline scripts breaks their hashes.
 - **ESLint is pinned to 9.x.** `eslint-config-next@16.5.3` depends on `eslint-plugin-react`, which declares support only up to ESLint 9. Upgrade when the plugin supports ESLint 10.

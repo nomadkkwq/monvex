@@ -13,6 +13,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get accountDisplayName => 'Name (optional)';
 
   @override
+  String get accountEditName => 'Edit name';
+
+  @override
   String get accountEmail => 'E-mail';
 
   @override
@@ -23,6 +26,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get accountInvalidEmail => 'Enter a valid e-mail address.';
+
+  @override
+  String get accountName => 'Name';
 
   @override
   String get accountNoAccount => 'No account';
@@ -251,6 +257,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get changePinTitle => 'تغيير رمز PIN';
 
   @override
+  String get chartHigh => 'High';
+
+  @override
+  String get chartHoldingsNote =>
+      'Today\'s holdings at past prices. Not a record of your past balances.';
+
+  @override
+  String get chartLow => 'Low';
+
+  @override
+  String get chartNoApi =>
+      'The chart needs the MONVEX API, and this build has no address for it.';
+
+  @override
+  String chartSummary(
+    Object range,
+    Object from,
+    Object to,
+    Object low,
+    Object high,
+  ) {
+    return 'Chart, $range: from $from to $to. Lowest $low, highest $high.';
+  }
+
+  @override
   String get commonBack => 'رجوع';
 
   @override
@@ -258,6 +289,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get commonClose => 'إغلاق';
+
+  @override
+  String get commonConnecting => 'Connecting…';
 
   @override
   String get commonContinue => 'متابعة';
@@ -288,6 +322,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get commonUsePin => 'استخدام رمز PIN';
+
+  @override
+  String get confirmAction => 'You are signing';
+
+  @override
+  String get confirmActionCoin => 'A coin transfer';
+
+  @override
+  String confirmActionToken(Object contract) {
+    return 'A token transfer: transfer() on contract $contract. It gives nobody permission to spend your tokens.';
+  }
 
   @override
   String get confirmActivation =>
@@ -332,6 +377,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get confirmTotal => 'الإجمالي';
+
+  @override
+  String confirmUnresolved(Object amount, Object to) {
+    return 'An earlier transfer of $amount to $to got no answer from the network. It may still go through. Sending again could pay twice.';
+  }
+
+  @override
+  String get confirmUnresolvedCheck =>
+      'I understand and want to send another transfer';
 
   @override
   String get contactsAdd => 'إضافة جهة اتصال';
@@ -573,6 +627,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeBuy => 'شراء';
 
   @override
+  String homeChange24h(Object change) {
+    return '$change in 24h';
+  }
+
+  @override
   String get homeChartDemo =>
       'أسعار تجريبية: CoinGecko غير متاح، والرسم البياني محاكاة';
 
@@ -598,6 +657,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get homeHideBalance => 'إخفاء الرصيد';
+
+  @override
+  String get homeLastKnown => 'Last known amount, not updated';
 
   @override
   String get homeNoActivity => 'لا توجد عمليات بعد';
@@ -775,6 +837,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get legalTermsTitle => 'شروط الاستخدام';
+
+  @override
+  String get lockWalletNow => 'Lock wallet now';
 
   @override
   String get modeBlocked => 'مقفل';
@@ -1169,6 +1234,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get resultSent => 'تم الإرسال';
 
   @override
+  String get resultUnknown => 'No answer from the network';
+
+  @override
+  String get resultUnknownHistory => 'Open history';
+
+  @override
+  String get resultUnknownText =>
+      'The transfer was signed and handed over, but the network did not reply. It may still go through. Do not send it again yet: MONVEX keeps checking and shows the result in History.';
+
+  @override
   String get scanAllow => 'السماح بالكاميرا';
 
   @override
@@ -1192,7 +1267,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get securityBiometricNote =>
-      'Biometric unlock is a check inside the app. It releases a key kept in the platform keystore; that key is not bound to your fingerprint or face by the operating system.';
+      'The operating system releases the wallet key only after your fingerprint or face matches. Adding a new fingerprint or face turns this off until you enter the PIN again.';
 
   @override
   String get securityBrowser => 'المتصفح';
@@ -1648,6 +1723,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get txStatus => 'الحالة';
 
   @override
+  String get txStepConfirmed => 'Confirmed by the network';
+
+  @override
+  String get txStepFailed => 'The network rejected the transaction';
+
+  @override
+  String get txStepIncluded => 'Included in a block';
+
+  @override
+  String get txStepSent => 'Sent to the network';
+
+  @override
   String get txTitle => 'المعاملة';
 
   @override
@@ -1660,6 +1747,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get txType => 'النوع';
+
+  @override
+  String get txUncertain => 'Checking whether the network received it';
 
   @override
   String unlockBioPrompt(Object app) {

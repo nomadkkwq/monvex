@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
+import { ConfirmButton } from "@/components/confirm-button";
 import { useApp } from "@/components/providers";
 import { CopyButton, EmptyState, ErrorState, PageHeader, SkeletonRows, errorMessage } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
@@ -158,9 +159,15 @@ function ApiKeys() {
               {k.revoked_at ? (
                 <span className="badge badge-danger">Revoked</span>
               ) : (
-                <button type="button" className="btn btn-danger btn-sm" disabled={revoke.isPending} onClick={() => revoke.mutate(k.id)}>
-                  Revoke
-                </button>
+                <ConfirmButton
+                  label="Revoke"
+                  title={`Revoke “${k.label}”?`}
+                  confirmLabel="Revoke key"
+                  disabled={revoke.isPending}
+                  onConfirm={() => revoke.mutate(k.id)}
+                >
+                  Servers that use this key stop working at once. A revoked key cannot be restored.
+                </ConfirmButton>
               )}
             </li>
           ))}

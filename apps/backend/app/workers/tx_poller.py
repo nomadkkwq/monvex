@@ -9,12 +9,21 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from datetime import timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 
 from app.core.config import AppMode, get_settings
-from app.db.models import PaymentRequest, PaymentRequestStatus, TransactionRecord, TxStatus
+from app.db.models import (
+    AuthSession,
+    IdempotencyRecord,
+    PaymentRequest,
+    PaymentRequestStatus,
+    TransactionRecord,
+    TxStatus,
+    UsedRefreshToken,
+)
 from app.db.session import init_engine, session_factory
 from app.db.types import utcnow
 from app.integrations.blockchain.gateway import ChainGateway, get_gateway
@@ -23,6 +32,7 @@ from app.modules.transactions.service import verify_transaction
 
 log = logging.getLogger("monvex.poller")
 BATCH = 50
+CLEANUP_EVERY_SECONDS = 3600
 
 
 async def run_once(gateway: ChainGateway, min_age: timedelta = timedelta(seconds=15)) -> dict[str, int]:
@@ -45,30 +55,55 @@ async def run_once(gateway: ChainGateway, min_age: timedelta = timedelta(seconds
             await verify_transaction(db, gateway, tx)
             counts["transactions"] += 1
 
-        prs = (
+        # Two separate queues: open requests that nobody pays must not keep submitted payments waiting.
+        overdue = (
             await db.scalars(
                 select(PaymentRequest)
-                .where(
-                    PaymentRequest.status.in_([PaymentRequestStatus.OPEN, PaymentRequestStatus.PENDING_VERIFICATION]),
-                    PaymentRequest.mode != AppMode.DEMO.value,
-                )
+                .where(PaymentRequest.status == PaymentRequestStatus.OPEN, PaymentRequest.expires_at <= utcnow())
                 .limit(BATCH)
             )
         ).all()
-        for pr in prs:
-            if expire_if_needed(db, pr):
-                counts["expired"] += 1
-                await db.commit()
-            elif pr.status == PaymentRequestStatus.PENDING_VERIFICATION:
-                await verify_payment_request(db, gateway, pr)
-                counts["payment_requests"] += 1
+        for pr in overdue:
+            counts["expired"] += expire_if_needed(db, pr)
+        await db.commit()
+
+        submitted = (
+            await db.scalars(
+                select(PaymentRequest)
+                .where(
+                    PaymentRequest.status == PaymentRequestStatus.PENDING_VERIFICATION,
+                    PaymentRequest.mode != AppMode.DEMO.value,
+                )
+                .order_by(PaymentRequest.updated_at)
+                .limit(BATCH)
+            )
+        ).all()
+        for pr in submitted:
+            await verify_payment_request(db, gateway, pr)
+            pr.updated_at = utcnow()  # goes to the back of the queue
+            await db.commit()
+            counts["payment_requests"] += 1
     return counts
+
+
+async def cleanup() -> None:
+    """Deletes records that have outlived their purpose."""
+    now = utcnow()
+    async with session_factory()() as db:
+        await db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.expires_at <= now))
+        ended = select(AuthSession.id).where(AuthSession.expires_at <= now)
+        await db.execute(delete(UsedRefreshToken).where(UsedRefreshToken.session_id.in_(ended)))
+        await db.commit()
 
 
 async def poll_forever(interval_seconds: int) -> None:
     gateway = get_gateway()
+    cleaned_at: float | None = None
     while True:
         try:
+            if cleaned_at is None or time.monotonic() - cleaned_at > CLEANUP_EVERY_SECONDS:
+                await cleanup()
+                cleaned_at = time.monotonic()
             counts = await run_once(gateway)
             if any(counts.values()):
                 log.info("poller pass", extra=counts)

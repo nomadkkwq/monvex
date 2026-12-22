@@ -265,11 +265,11 @@ async def verify_transaction(db: AsyncSession, gateway: ChainGateway, tx: Transa
     await db.commit()
 
     if tx.status == TxStatus.CONFIRMED and tx.payment_request_id:
-        from app.modules.payment_requests.service import verify_payment_request
+        from app.modules.payment_requests.service import settle_from_transaction
 
         pr = await db.get(PaymentRequest, tx.payment_request_id)
         if pr is not None:
-            await verify_payment_request(db, gateway, pr)
+            await settle_from_transaction(db, gateway, pr, tx.tx_hash)
     return tx
 
 

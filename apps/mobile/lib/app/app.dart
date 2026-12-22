@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,15 +25,41 @@ class _MonvexAppState extends ConsumerState<MonvexApp>
     with WidgetsBindingObserver {
   DateTime? _leftAt;
   bool _covered = false;
+  Timer? _idle;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() => setState(() {});
+
+  bool _onKey(KeyEvent _) {
+    _touched();
+    return false;
+  }
+
+  /// Restarts the countdown to the lock for a phone left lying open.
+  void _touched() {
+    _idle?.cancel();
+    if (ref.read(sessionProvider).phase != SessionPhase.unlocked) return;
+    final seconds = max(
+      ref.read(settingsProvider).autoLockSeconds,
+      SecurityConfig.minIdleLockSeconds,
+    );
+    _idle = Timer(
+      Duration(seconds: seconds),
+      () => ref.read(sessionProvider.notifier).lock(),
+    );
   }
 
   @override
   void dispose() {
+    _idle?.cancel();
+    HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -64,6 +94,11 @@ class _MonvexAppState extends ConsumerState<MonvexApp>
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
+    ref.listen(sessionProvider.select((s) => s.phase), (_, _) => _touched());
+    ref.listen(
+      settingsProvider.select((s) => s.autoLockSeconds),
+      (_, _) => _touched(),
+    );
     final locale = ref.watch(settingsProvider.select((s) => s.locale));
     return MaterialApp.router(
       onGenerateTitle: (_) => appName,
@@ -74,26 +109,54 @@ class _MonvexAppState extends ConsumerState<MonvexApp>
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       routerConfig: router,
-      builder: (context, child) => Stack(
-        children: [
-          Column(
+      builder: (context, child) => _reduceMotion(
+        context,
+        Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => _touched(),
+          onPointerMove: (_) => _touched(),
+          child: Stack(
             children: [
-              ColoredBox(
-                color: MvxColors.bg,
-                child: SafeArea(bottom: false, child: const ModeBanner()),
+              Column(
+                children: [
+                  ColoredBox(
+                    color: MvxColors.bg,
+                    child: const SafeArea(
+                      bottom: false,
+                      // Outside of every Scaffold, so it needs its own text style.
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: ModeBanner(),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      child: child ?? const SizedBox(),
+                    ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  child: child ?? const SizedBox(),
-                ),
-              ),
+              if (_covered) const Positioned.fill(child: _PrivacyCover()),
             ],
           ),
-          if (_covered) const Positioned.fill(child: _PrivacyCover()),
-        ],
+        ),
       ),
+    );
+  }
+
+  /// iOS reports "Reduce Motion" separately from Android's "Remove animations"; the app treats both alike.
+  Widget _reduceMotion(BuildContext context, Widget child) {
+    final media = MediaQuery.of(context);
+    final ios = View.of(context)
+        .platformDispatcher
+        .accessibilityFeatures
+        .reduceMotion;
+    return MediaQuery(
+      data: media.copyWith(disableAnimations: media.disableAnimations || ios),
+      child: child,
     );
   }
 }

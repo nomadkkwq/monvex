@@ -5,6 +5,8 @@ import type {
   ApiKey,
   ApiKeyCreated,
   Asset,
+  Chart,
+  ChartRange,
   EnvironmentInfo,
   Integration,
   Merchant,
@@ -40,6 +42,7 @@ export const PATHS = {
   assets: "/assets",
   balances: "/blockchain/balances",
   prices: "/market/prices",
+  chart: "/market/charts/{coingecko_id}",
   transactions: "/transactions",
   transaction: "/transactions/{transaction_id}",
   transactionVerify: "/transactions/{transaction_id}/verify",
@@ -100,6 +103,8 @@ export function endpoints(api: ApiClient) {
     balances: (networkId: string, address: string) =>
       r<AddressBalances>(PATHS.balances, { query: { network_id: networkId, address } }),
     prices: () => r<Prices>(PATHS.prices, { auth: false }),
+    chart: (coin: string, fiat: string, range: ChartRange) =>
+      r<Chart>(fill(PATHS.chart, { coingecko_id: coin }), { auth: false, query: { fiat: fiat.toLowerCase(), range } }),
 
     transactions: (cursor?: string | null, status?: string) =>
       r<Page<Transaction>>(PATHS.transactions, { query: { cursor, limit: 25, status } }),

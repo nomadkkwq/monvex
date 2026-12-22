@@ -117,14 +117,22 @@ class EthClient {
     try {
       final hash = await _rpc('eth_sendRawTransaction', [signed.rawHex]);
       if (hash is String && hash.toLowerCase() != signed.hash) {
-        throw const ChainException('BROADCAST_MISMATCH');
+        // The node took something; the hash computed on the phone is the one to follow.
+        throw BroadcastUnknown(signed.hash);
       }
     } on RpcException catch (e) {
       if (e.message.toLowerCase().contains('already known')) return signed.hash;
       throw ChainException('REJECTED', e.message);
+    } on DioException catch (e) {
+      if (isTransient(e)) throw BroadcastUnknown(signed.hash);
+      throw ChainException('REJECTED', 'HTTP ${e.response?.statusCode}');
     }
     return signed.hash;
   }
+
+  /// Whether a node knows the transaction at all, mined or waiting.
+  Future<bool> seen(String hash) async =>
+      await _rpc('eth_getTransactionByHash', [hash]) is Map;
 
   Future<TxStatus> status(String hash) async {
     final receipt = await _rpc('eth_getTransactionReceipt', [hash]);

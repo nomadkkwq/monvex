@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 
-import { API_URL } from "@/lib/api/client";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 import "./globals.css";
@@ -35,26 +34,11 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-// A static export cannot send HTTP headers, so the policy ships as a meta tag (production builds only: the dev
-// server needs eval for fast refresh). Hosting should additionally send it as a header — see docs/SECURITY.md.
-const apiOrigin = new URL(API_URL).origin;
-const csp = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "font-src 'self'",
-  `connect-src 'self' ${apiOrigin}`,
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join("; ");
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
       <head>
-        {process.env.NODE_ENV === "production" ? <meta httpEquiv="Content-Security-Policy" content={csp} /> : null}
+        {/* The Content-Security-Policy is added to each built page by scripts/postexport.mjs. */}
         <meta name="referrer" content="strict-origin-when-cross-origin" />
       </head>
       <body>

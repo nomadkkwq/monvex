@@ -17,6 +17,7 @@ import '../../core/crypto/address_validation.dart';
 import '../../core/crypto/amount.dart';
 import '../../core/crypto/bytes.dart';
 import '../../core/crypto/hd_wallet.dart';
+import '../../core/crypto/key_derivation.dart';
 import '../../core/errors.dart';
 import '../../core/payment_uri.dart';
 import '../../l10n/app_localizations.dart';
@@ -25,6 +26,7 @@ import '../../state/core_providers.dart';
 import '../../state/wallet_state.dart';
 import '../../ui/common.dart';
 import '../../ui/format.dart';
+import '../../ui/motion.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../auth/authorize.dart';
@@ -98,6 +100,12 @@ class _Sent extends _Phase {
   const _Sent(this.hash, this.amount);
   final String hash;
   final BigInt amount;
+}
+
+/// Broadcast, but the network never answered.
+class _Unknown extends _Phase {
+  const _Unknown(this.hash);
+  final String hash;
 }
 
 class _Failed extends _Phase {
@@ -386,7 +394,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       for (final e in ref.read(outboxProvider))
         if (assetInfo(e.assetId).chain == a.chain) e.to,
     };
-    final confirmed = await showModalBottomSheet<bool>(
+    final confirmed = await showMvxSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -397,12 +405,37 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         amount: amount,
         fee: fee,
         lookalike: findLookalike(a.chain, to, known),
+        unresolved: [
+          for (final e in ref.read(outboxProvider))
+            if (e.uncertain && e.mode == mode && e.assetId == a.id) e,
+        ].firstOrNull,
         request: _request,
       ),
     );
     if (confirmed != true || !mounted) return;
     setState(() => _phase = const _Sending());
     final backend = ref.read(walletBackendProvider);
+    final outbox = ref.read(outboxProvider.notifier);
+    // Saved from inside the signing step: the wallet may lock and close this screen while the
+    // network is still answering, and a transfer that was sent must never be forgotten.
+    Future<void> remember(String hash, {bool uncertain = false}) => outbox.add(
+      OutboxEntry(
+        hash: hash,
+        assetId: a.id,
+        mode: mode,
+        kind: TxKind.transfer,
+        from: from,
+        to: to,
+        amount: amount,
+        createdAt: DateTime.now(),
+        status: TxStatus.pending,
+        idempotencyKey: newIdempotencyKey(),
+        fee: fee.fee,
+        feeAsset: fee.feeAsset,
+        paymentRequestId: _request?.publicId,
+        uncertain: uncertain,
+      ),
+    );
     try {
       final hash = await authorize<String>(
         context,
@@ -411,14 +444,12 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           formatCrypto(amount, a, maxFraction: a.decimals),
         ),
         action: (mnemonic) async {
-          final wallet = HdWallet.fromMnemonic(mnemonic);
-          Uint8List? key;
+          final key = await derivePrivateKey(mnemonic, a.chain);
           try {
-            key = wallet.privateKey(a.chain);
             if (!sameAddress(a.chain, addressFromKey(a.chain, key), from)) {
               throw const ChainException('KEY_MISMATCH');
             }
-            return await backend.send(
+            final hash = await backend.send(
               id: a.id,
               from: from,
               to: to,
@@ -426,9 +457,13 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               fee: fee,
               privateKey: key,
             );
+            await remember(hash);
+            return hash;
+          } on BroadcastUnknown catch (e) {
+            await remember(e.hash, uncertain: true);
+            rethrow;
           } finally {
-            if (key != null) wipe(key);
-            wallet.dispose();
+            wipe(key);
           }
         },
       );
@@ -437,27 +472,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         setState(() => _phase = const _Form());
         return;
       }
-      await ref
-          .read(outboxProvider.notifier)
-          .add(
-            OutboxEntry(
-              hash: hash,
-              assetId: a.id,
-              mode: mode,
-              kind: TxKind.transfer,
-              from: from,
-              to: to,
-              amount: amount,
-              createdAt: DateTime.now(),
-              status: TxStatus.pending,
-              idempotencyKey: newIdempotencyKey(),
-              fee: fee.fee,
-              feeAsset: fee.feeAsset,
-              paymentRequestId: _request?.publicId,
-            ),
-          );
       ref.refreshWallet();
-      if (mounted) setState(() => _phase = _Sent(hash, amount));
+      setState(() => _phase = _Sent(hash, amount));
+    } on BroadcastUnknown catch (e) {
+      if (mounted) setState(() => _phase = _Unknown(e.hash));
     } catch (e) {
       if (mounted) setState(() => _phase = _Failed(e));
     }
@@ -489,6 +507,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           hash: hash,
           amount: amount,
         ),
+        _Unknown(:final hash) => _UnknownView(asset: a!, hash: hash),
         _Failed(:final error) => _FailedView(
           error: error,
           onRetry: () => setState(() => _phase = const _Form()),
@@ -743,7 +762,11 @@ class _ConfirmSheet extends StatefulWidget {
     required this.fee,
     required this.lookalike,
     required this.request,
+    required this.unresolved,
   });
+
+  /// An earlier transfer of the same coin whose outcome is not known yet.
+  final OutboxEntry? unresolved;
   final AssetInfo asset;
   final String from;
   final String to;
@@ -758,6 +781,7 @@ class _ConfirmSheet extends StatefulWidget {
 
 class _ConfirmSheetState extends State<_ConfirmSheet> {
   bool _checked = false;
+  bool _repeatChecked = false;
 
   @override
   Widget build(BuildContext context) {
@@ -766,7 +790,11 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
     final feeInfo = assetInfo(widget.fee.feeAsset);
     final self = sameAddress(a.chain, widget.to, widget.from);
     final energy = widget.fee.tron?.energy;
-    final canConfirm = widget.lookalike == null || _checked;
+    final unresolved = widget.unresolved;
+    final canConfirm =
+        (widget.lookalike == null || _checked) &&
+        (unresolved == null || _repeatChecked);
+    final contract = a.contract;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: SingleChildScrollView(
@@ -777,6 +805,12 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
             const SizedBox(height: 12),
             InfoRow(l.confirmAsset, '${a.symbol} · ${a.name}'),
             InfoRow(l.confirmNetwork, a.network),
+            InfoRow(
+              l.confirmAction,
+              contract == null
+                  ? l.confirmActionCoin
+                  : l.confirmActionToken(contract),
+            ),
             InfoRow(l.confirmTo, widget.to),
             InfoRow(
               l.sendAmount,
@@ -825,6 +859,23 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
                 controlAffinity: ListTileControlAffinity.leading,
               ),
             ],
+            if (unresolved != null) ...[
+              const SizedBox(height: 8),
+              Notice(
+                l.confirmUnresolved(
+                  formatCrypto(unresolved.amount, a, maxFraction: a.decimals),
+                  shortAddress(unresolved.to),
+                ),
+                tone: NoticeTone.danger,
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _repeatChecked,
+                onChanged: (v) => setState(() => _repeatChecked = v ?? false),
+                title: Text(l.confirmUnresolvedCheck),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: canConfirm ? () => Navigator.pop(context, true) : null,
@@ -863,11 +914,7 @@ class _SentView extends ConsumerWidget {
       ),
       children: [
         const SizedBox(height: 24),
-        const Icon(
-          Icons.check_circle_rounded,
-          color: MvxColors.success,
-          size: 72,
-        ),
+        const ResultMark(ResultTone.success),
         const SizedBox(height: 16),
         Text(
           l.resultSent,
@@ -881,6 +928,27 @@ class _SentView extends ConsumerWidget {
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 20),
+        if (!demo) ...[
+          MvxCard(
+            padding: const EdgeInsets.all(16),
+            child: Consumer(
+              builder: (_, ref, _) {
+                // Follows the network while the screen is open.
+                final entry = ref.watch(
+                  outboxProvider.select(
+                    (o) => o.where((e) => e.hash == hash).firstOrNull,
+                  ),
+                );
+                return TxProgress(
+                  status: entry?.status ?? TxStatus.pending,
+                  confirmations: entry?.confirmations,
+                  required: entry?.requiredConfirmations,
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         InfoRow(l.txHash, hash, copy: true),
         const SizedBox(height: 8),
         Notice(
@@ -901,6 +969,46 @@ class _SentView extends ConsumerWidget {
   }
 }
 
+/// Neither success nor failure: says so, and offers no "try again" that could pay twice.
+class _UnknownView extends StatelessWidget {
+  const _UnknownView({required this.asset, required this.hash});
+  final AssetInfo asset;
+  final String hash;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return PageBody(
+      bottom: FilledButton(
+        onPressed: () => context.go('/history'),
+        child: Text(l.resultUnknownHistory),
+      ),
+      children: [
+        const SizedBox(height: 24),
+        const ResultMark(ResultTone.waiting),
+        const SizedBox(height: 16),
+        Text(
+          l.resultUnknown,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 12),
+        Notice(l.resultUnknownText, tone: NoticeTone.warning),
+        const SizedBox(height: 12),
+        InfoRow(l.txHash, hash, copy: true),
+        TextButton.icon(
+          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+          label: Text(l.resultOpenExplorer),
+          onPressed: () => launchUrl(
+            Uri.parse(asset.chain.explorerTx(hash)),
+            mode: LaunchMode.externalApplication,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _FailedView extends StatelessWidget {
   const _FailedView({required this.error, required this.onRetry});
   final Object error;
@@ -913,11 +1021,7 @@ class _FailedView extends StatelessWidget {
       bottom: FilledButton(onPressed: onRetry, child: Text(l.resultRetry)),
       children: [
         const SizedBox(height: 24),
-        const Icon(
-          Icons.error_outline_rounded,
-          color: MvxColors.danger,
-          size: 72,
-        ),
+        const ResultMark(ResultTone.failure),
         const SizedBox(height: 16),
         Text(
           l.resultError,
@@ -1169,7 +1273,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         _handled = true;
         context.pushReplacement(sendLocation(request));
       case ScanRejected(:final error):
-        HapticFeedback.heavyImpact();
+        Haptics.error();
         setState(() => _error = paymentParseMessage(l, error));
     }
   }
