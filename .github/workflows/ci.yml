@@ -57,7 +57,10 @@ jobs:
         with:
           node-version: "22"
       - run: pip install pip-audit==2.10.1 detect-secrets==1.5.0
+      - name: Secret scanner tests
+        run: python -m unittest discover -s tools/security
       - name: Secrets
+        if: ${{ !cancelled() }}
         run: python tools/security/secret_scan.py
       - name: Backend packages
         if: ${{ !cancelled() }}

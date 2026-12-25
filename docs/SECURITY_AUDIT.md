@@ -71,7 +71,7 @@ Tests for these findings are in `apps/backend/tests/test_hardening.py`, `apps/mo
 | Backend | pip-audit, 84 packages | No known vulnerabilities |
 | Web | npm audit | 0 vulnerabilities |
 | Mobile | OSV database, 99 Dart packages | 0 vulnerabilities (2026-12-23) |
-| Files in the repository | detect-secrets | 64 finds, all test values, public contract addresses or local passwords (2026-12-23) |
+| Files in the repository | detect-secrets | 70 finds, all test values, public contract addresses, interface texts or local passwords (2026-12-25) |
 | Git history | search for known key formats and `.env` files | Nothing found (2026-12-23) |
 | Legacy Expo app | npm audit, runtime packages | 19 (14 high, 5 moderate) |
 
