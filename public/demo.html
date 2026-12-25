@@ -9,6 +9,13 @@
   @font-face { font-family: Inter; src: url(/fonts/Inter_500Medium.ttf) format('truetype'); font-weight: 500; font-display: swap; }
   @font-face { font-family: Inter; src: url(/fonts/Inter_600SemiBold.ttf) format('truetype'); font-weight: 600; font-display: swap; }
   @font-face { font-family: Inter; src: url(/fonts/Inter_700Bold.ttf) format('truetype'); font-weight: 700; font-display: swap; }
+  @supports (-moz-appearance: none) { * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent; } }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,91,55,.7); }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-corner { background: transparent; }
   :root {
     color-scheme: dark;
     --bg: #070809; --surface: #121316; --surface2: #1B1D21; --surface3: #26292E;

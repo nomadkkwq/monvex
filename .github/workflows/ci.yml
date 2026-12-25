@@ -1,0 +1,104 @@
+# Runs the same checks that were run locally during the migration.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: monvex_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements/dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy app
+      - name: pytest (SQLite)
+        run: python -m pytest -q
+      - name: pytest (PostgreSQL)
+        env:
+          MONVEX_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/monvex_test
+        run: python -m pytest -q
+
+  # Known vulnerabilities in dependencies, and secrets in the files. Runs on every change and once a week, because new
+  # vulnerabilities are published for code that did not change.
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install pip-audit==2.10.1 detect-secrets==1.5.0
+      - name: Secret scanner tests
+        run: python -m unittest discover -s tools/security
+      - name: Secrets
+        if: ${{ !cancelled() }}
+        run: python tools/security/secret_scan.py
+      - name: Backend packages
+        if: ${{ !cancelled() }}
+        run: pip-audit -r apps/backend/requirements/base.txt
+      - name: Web packages
+        if: ${{ !cancelled() }}
+        working-directory: apps/web
+        run: npm audit --package-lock-only
+      - name: Mobile packages
+        if: ${{ !cancelled() }}
+        run: python tools/security/osv_pub.py apps/mobile/pubspec.lock
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run check
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - run: flutter pub get
+      - run: dart format --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test

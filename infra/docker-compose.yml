@@ -1,0 +1,34 @@
+# Local development services for apps/backend. Not used in production.
+# Not executed in the migration environment (Docker was not installed there).
+#
+#   docker compose -f infra/docker-compose.yml up -d
+#   MONVEX_DATABASE_URL=postgresql+asyncpg://monvex:monvex@localhost:5432/monvex_dev
+#
+# Redis is optional (shared rate-limit counters across API instances):
+#   docker compose -f infra/docker-compose.yml --profile redis up -d
+#   MONVEX_REDIS_URL=redis://localhost:6379/0
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: monvex
+      POSTGRES_PASSWORD: monvex # local development only
+      POSTGRES_DB: monvex_dev
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - monvex-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monvex -d monvex_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    profiles: ["redis"]
+    ports:
+      - "127.0.0.1:6379:6379"
+
+volumes:
+  monvex-pg:

@@ -1,0 +1,977 @@
+{
+  "@@locale": "en",
+  "accountDisplayName": "Name (optional)",
+  "accountEditName": "Edit name",
+  "accountEmail": "E-mail",
+  "accountEmailTaken": "An account with this e-mail already exists.",
+  "accountInvalidCredentials": "Wrong e-mail or password.",
+  "accountInvalidEmail": "Enter a valid e-mail address.",
+  "accountName": "Name",
+  "accountNoAccount": "No account",
+  "accountNotConfigured": "This build has no MONVEX API address (MONVEX_API_URL), so accounts are not available.",
+  "accountPassword": "Password",
+  "accountPasswordHint": "At least 10 characters",
+  "accountSignIn": "Sign in",
+  "accountSignOut": "Sign out",
+  "accountSignUp": "Create account",
+  "accountSignedInAs": "Signed in as {email}",
+  "@accountSignedInAs": {
+    "placeholders": {
+      "email": {
+        "type": "Object"
+      }
+    }
+  },
+  "accountSubtitle": "Optional. An account adds notifications and transfer tracking. Your recovery phrase and keys never leave this phone.",
+  "accountTitle": "MONVEX account",
+  "accountWeakPassword": "Choose a longer password that is harder to guess.",
+  "analyticsAllocation": "Portfolio allocation",
+  "analyticsByType": "By operation type",
+  "analyticsCashflow": "Cash flow",
+  "analyticsCatBuy": "Purchases",
+  "analyticsCatFees": "Fees",
+  "analyticsCatIn": "Received",
+  "analyticsCatOut": "Sent",
+  "analyticsCatSell": "Sales",
+  "analyticsCatSwap": "Swaps",
+  "analyticsCount": "Transactions",
+  "analyticsFees": "Fees",
+  "analyticsInflow": "Income",
+  "analyticsMonth": "Month",
+  "analyticsNote": "Amounts are converted at the current rate",
+  "analyticsOutflow": "Spent",
+  "analyticsTitle": "Analytics",
+  "analyticsTotal": "Total",
+  "analyticsWeek": "Week",
+  "assetContract": "Token contract",
+  "assetEstimateNote": "Test coins are shown at mainnet prices — this is only an estimate.",
+  "assetExplorer": "View address in explorer",
+  "assetPrice": "Price",
+  "biometricsEnable": "Enable",
+  "biometricsFace": "Face ID",
+  "biometricsFailed": "Couldn't verify. You can enable it later in Settings.",
+  "biometricsFinger": "Fingerprint",
+  "biometricsLater": "Later",
+  "biometricsPrompt": "Confirm to enable biometrics",
+  "biometricsSubtitle": "Your PIN will always work as a backup.",
+  "biometricsTitle": "Use {name} to unlock and confirm?",
+  "@biometricsTitle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "buyAsset": "What to buy",
+  "buyAuthReason": "Confirm the demo purchase",
+  "buyBuy": "Buy",
+  "buyCard": "Bank card",
+  "buyConfirmPay": "Confirm",
+  "buyDemoMerchant": "Demo partner",
+  "buyEnterAmount": "Enter an amount to see the quote",
+  "buyLimits": "From {min} to {max}",
+  "@buyLimits": {
+    "placeholders": {
+      "min": {
+        "type": "Object"
+      },
+      "max": {
+        "type": "Object"
+      }
+    }
+  },
+  "buyMax": "The maximum amount is {amount}",
+  "@buyMax": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "buyMethod": "Payment method",
+  "buyMin": "The minimum amount is {amount}",
+  "@buyMin": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "buyNetworkFee": "Network fee",
+  "buyPartnerNote": "In production, a licensed partner processes the payment and delivers the coins.",
+  "buyPayTo": "Pay to",
+  "buyPaymentCard": "Card",
+  "buyProviderFee": "Provider fee {pct}%",
+  "@buyProviderFee": {
+    "placeholders": {
+      "pct": {
+        "type": "Object"
+      }
+    }
+  },
+  "buyRate": "Rate",
+  "buyRefreshIn": "Rate refreshes in {sec}s",
+  "@buyRefreshIn": {
+    "placeholders": {
+      "sec": {
+        "type": "Object"
+      }
+    }
+  },
+  "buySuccessTitle": "Purchase complete",
+  "buyTitle": "Buy",
+  "buyTotal": "Total",
+  "buyYouGet": "You get ≈ {amount} {symbol}",
+  "@buyYouGet": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "buyYouPay": "You pay",
+  "changePinCurrent": "Enter your current PIN",
+  "changePinDone": "PIN changed",
+  "changePinNew": "New PIN",
+  "changePinTitle": "Change PIN",
+  "chartHigh": "High",
+  "chartHoldingsNote": "Today's holdings at past prices. Not a record of your past balances.",
+  "chartLow": "Low",
+  "chartNoApi": "The chart needs the MONVEX API, and this build has no address for it.",
+  "chartSummary": "Chart, {range}: from {from} to {to}. Lowest {low}, highest {high}.",
+  "@chartSummary": {
+    "placeholders": {
+      "range": {
+        "type": "Object"
+      },
+      "from": {
+        "type": "Object"
+      },
+      "to": {
+        "type": "Object"
+      },
+      "low": {
+        "type": "Object"
+      },
+      "high": {
+        "type": "Object"
+      }
+    }
+  },
+  "commonBack": "Back",
+  "commonCancel": "Cancel",
+  "commonClose": "Close",
+  "commonConnecting": "Connecting…",
+  "commonContinue": "Continue",
+  "commonCopy": "Copy",
+  "commonEdit": "Edit",
+  "commonLoading": "Loading…",
+  "commonRetry": "Retry",
+  "commonSave": "Save",
+  "commonShare": "Share",
+  "commonSoon": "Soon",
+  "commonTestnetBanner": "TESTNET · COINS HAVE NO VALUE",
+  "commonUsePin": "Use PIN",
+  "confirmAction": "You are signing",
+  "confirmActionCoin": "A coin transfer",
+  "confirmActionToken": "A token transfer: transfer() on contract {contract}. It gives nobody permission to spend your tokens.",
+  "@confirmActionToken": {
+    "placeholders": {
+      "contract": {
+        "type": "Object"
+      }
+    }
+  },
+  "confirmActivation": "The recipient address isn't activated yet — the network charges an activation fee.",
+  "confirmAsset": "Asset",
+  "confirmConfirm": "Confirm",
+  "confirmEnergy": "Energy: ~{energy}",
+  "@confirmEnergy": {
+    "placeholders": {
+      "energy": {
+        "type": "Object"
+      }
+    }
+  },
+  "confirmFee": "Network fee (estimate)",
+  "confirmLookalikeCheck": "I've checked the full address",
+  "confirmLookalikeText": "Scammers create addresses with the same first and last characters. Compare the full address. Past recipient: {known}",
+  "@confirmLookalikeText": {
+    "placeholders": {
+      "known": {
+        "type": "Object"
+      }
+    }
+  },
+  "confirmLookalikeTitle": "The address looks like a past recipient, but it's different",
+  "confirmNetwork": "Network",
+  "confirmSelfSend": "You're sending to your own address. Only the fee will be spent.",
+  "confirmTitle": "Confirm",
+  "confirmTo": "Recipient",
+  "confirmTotal": "Total",
+  "confirmUnresolved": "An earlier transfer of {amount} to {to} got no answer from the network. It may still go through. Sending again could pay twice.",
+  "@confirmUnresolved": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "to": {
+        "type": "Object"
+      }
+    }
+  },
+  "confirmUnresolvedCheck": "I understand and want to send another transfer",
+  "contactsAdd": "Add contact",
+  "contactsAddress": "Address",
+  "contactsDelete": "Delete contact",
+  "contactsDeleted": "Contact deleted",
+  "contactsEditTitle": "Contact",
+  "contactsEmpty": "Save addresses you send to often so you don't have to type them again",
+  "contactsName": "Name",
+  "contactsNamePlaceholder": "For example, Alex",
+  "contactsNetwork": "Network",
+  "contactsNewTitle": "New contact",
+  "contactsSaveRecipient": "Save to address book",
+  "contactsSaved": "Contact saved",
+  "contactsTitle": "Address book",
+  "copied": "Copied",
+  "createWarningC1": "If I lose the phrase, nobody can recover my funds",
+  "createWarningC2": "Anyone who learns the phrase can take all my money",
+  "createWarningC3": "Support will never ask me for this phrase",
+  "createWarningShow": "Show phrase",
+  "createWarningTitle": "You're about to see your secret phrase",
+  "currencyAED": "UAE dirham",
+  "currencyCNY": "Chinese yuan",
+  "currencyEUR": "Euro",
+  "currencyKZT": "Kazakhstani tenge",
+  "currencyUSD": "US dollar",
+  "demoBanner": "DEMO BALANCE · NO BLOCKCHAIN",
+  "demoCreditedNote": "Demo mode: coins were added to the demo balance. No real payment or blockchain transaction was made.",
+  "demoDebitedNote": "Demo mode: coins were taken from the demo balance. No real payout or blockchain transaction was made.",
+  "demoEmptyText": "Buy coins with the Buy button — they appear on the demo balance right away. Then you can send them to the second phone.",
+  "demoEmptyTitle": "Your wallet is empty",
+  "demoLabel": "Demo",
+  "demoPaymentNotProcessed": "Demo: no payment is made",
+  "demoReceived": "Received {amount} {symbol}",
+  "@demoReceived": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "demoReference": "Demo reference",
+  "demoShort": "DEMO",
+  "demoSuccessNote": "Demo: no payment was made and no coins were credited. In production, a licensed partner handles the purchase.",
+  "demoSwapBadge": "Demo: the swap runs on the demo balance",
+  "demoSwapNote": "Demo mode: the swap ran on the demo balance. No real trade or blockchain transaction was made.",
+  "errorsGeneric": "Something went wrong. Please try again.",
+  "errorsNetwork": "No connection. Check the network and try again.",
+  "errorsNoSecureRandom": "This device has no secure random number generator. A wallet can't be created.",
+  "errorsNotConfigured": "Not configured",
+  "errorsRateLimited": "Too many requests. Wait a moment and try again.",
+  "errorsRequestId": "Request ID: {id}",
+  "@errorsRequestId": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "faucetsTitle": "Test coin faucets",
+  "historyAll": "All",
+  "historyAllAssets": "All assets",
+  "historyBuy": "Purchase",
+  "historyEmpty": "No transactions yet",
+  "historyFilterIn": "Incoming",
+  "historyFilterOut": "Outgoing",
+  "historyFilterRamp": "Buys & sells",
+  "historyFilterSwap": "Swaps",
+  "historyLoadError": "Couldn't load history. Pull down to retry.",
+  "historyLoadFailed": "History didn't load. Check your connection and try again.",
+  "historyLocalPending": "Sent from this phone, waiting for the network",
+  "historyPartialError": "Couldn't load history for: {assets}",
+  "@historyPartialError": {
+    "placeholders": {
+      "assets": {
+        "type": "Object"
+      }
+    }
+  },
+  "historyReceived": "Received",
+  "historySelf": "To yourself",
+  "historySell": "Sale",
+  "historySent": "Sent",
+  "historyShowHidden": "Show hidden",
+  "historyStatusConfirmed": "Completed",
+  "historyStatusFailed": "Failed",
+  "historyStatusPending": "Pending",
+  "historySwap": "Swap",
+  "historyTitle": "History",
+  "historyToday": "Today",
+  "historyYesterday": "Yesterday",
+  "home24h": "24h",
+  "homeAll": "All",
+  "homeAssets": "Assets",
+  "homeBalanceOf": "{symbol} balance",
+  "@homeBalanceOf": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeBuy": "Buy",
+  "homeChange24h": "{change} in 24h",
+  "@homeChange24h": {
+    "placeholders": {
+      "change": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeChartDemo": "Demo prices: CoinGecko is unavailable, the chart is simulated",
+  "homeChartEmpty": "Buy assets to see the chart",
+  "homeChartError": "Couldn't load the chart. Tap to retry.",
+  "homeDemoWallet": "demo balance",
+  "homeEmptyText": "Your wallet is empty. Get free test coins from the faucets below — they have no real value.",
+  "homeEmptyTitle": "Get test coins",
+  "homeEstimate": "Estimated at mainnet prices",
+  "homeHideBalance": "Hide balance",
+  "homeLastKnown": "Last known amount, not updated",
+  "homeNoActivity": "No activity yet",
+  "homeNoPrices": "Rates are unavailable, fiat values are hidden",
+  "homeOffline": "No network connection, showing the latest data",
+  "homeOfflineNoData": "No network connection. Pull down to retry.",
+  "homeOfflineShort": "Offline",
+  "homePeriod1D": "in 24h",
+  "homePeriod1M": "this month",
+  "homePeriod1W": "this week",
+  "homePeriod1Y": "this year",
+  "homePortfolio": "Portfolio value",
+  "homePriceAt": "rates as of {time}",
+  "@homePriceAt": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "homePriceOf": "{symbol} price",
+  "@homePriceOf": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeRange1D": "24h",
+  "homeRange1M": "Month",
+  "homeRange1W": "Week",
+  "homeRange1Y": "Year",
+  "homeReceive": "Receive",
+  "homeRecent": "Recent activity",
+  "homeSeeAll": "See all",
+  "homeSell": "Sell",
+  "homeSend": "Send",
+  "homeShowBalance": "Show balance",
+  "homeSwap": "Swap",
+  "homeTestnetWallet": "testnets",
+  "homeToggleHidden": "Hide or show amounts",
+  "homeTotalBalance": "Total balance",
+  "homeWalletName": "Main",
+  "importErrorChecksum": "The phrase failed the check. Check the word order.",
+  "importErrorCount": "12 or 24 words needed, now: {n}",
+  "@importErrorCount": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "importErrorWord": "Word #{n} is not in the word list",
+  "@importErrorWord": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "importModeCells": "Word by word",
+  "importModeText": "As text",
+  "importPlaceholder": "word1 word2 word3 …",
+  "importSubtitle": "Enter your 12 or 24 word secret phrase.",
+  "importTitle": "Restore wallet",
+  "importWordN": "Word {n}",
+  "@importWordN": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "importWords12": "12 words",
+  "importWords24": "24 words",
+  "integrationsNameBankPayments": "Bank payments",
+  "integrationsNameFxRates": "Exchange rates",
+  "integrationsNameMerchantQr": "Merchant QR payments",
+  "integrationsNameOffRamp": "Selling crypto to a card or account",
+  "integrationsNameOnRamp": "Buying crypto with fiat",
+  "integrationsNamePush": "Push notifications",
+  "integrationsNameSwap": "Crypto swap",
+  "integrationsNameWalletPay": "Apple Pay and Google Pay via a payment provider",
+  "integrationsNeedsPartner": "This feature needs a licensed partner. Until one is connected the operation is unavailable and no money is charged.",
+  "integrationsNeedsSetup": "This feature is not set up yet. You can try it in DEMO mode.",
+  "integrationsNotConfiguredTitle": "Not connected",
+  "integrationsOpenModes": "App mode",
+  "languageSystem": "System language",
+  "legalPrivacyTitle": "Privacy Policy",
+  "legalStub": "This is a demo. Legal documents will be added in the production app.",
+  "legalTermsTitle": "Terms of Use",
+  "lockWalletNow": "Lock wallet now",
+  "modeBlocked": "Blocked",
+  "modeBlockerBackend": "Backend API (MONVEX_API_URL)",
+  "modeBlockerBundleId": "The company's official Bundle ID / package",
+  "modeBlockerKeyProtection": "Phrase encrypted with a key bound to device biometrics",
+  "modeBlockerLegal": "Legal opinion and licences",
+  "modeBlockerLicensedPartners": "Contracts with licensed partners for fiat operations",
+  "modeBlockerMainnetConfig": "Main network configuration and reliable RPC providers",
+  "modeBlockerSecurityAudit": "External security audit",
+  "modeBlockersTitle": "What PRODUCTION needs",
+  "modeConfirmText": "The screen will reload. Your wallet and phrase stay.",
+  "modeConfirmTitle": "Switch to {mode}?",
+  "@modeConfirmTitle": {
+    "placeholders": {
+      "mode": {
+        "type": "Object"
+      }
+    }
+  },
+  "modeCurrent": "Current",
+  "modeDescDEMO": "Demo balance on this device. Buy, sell and swap are simulated; no blockchain is used.",
+  "modeDescPRODUCTION": "Main networks and real money. Blocked until the conditions below are met.",
+  "modeDescTESTNET": "Real transactions on the Sepolia, Nile and Testnet4 test networks. Coins have no value. Buy and swap are not connected.",
+  "modeNameDEMO": "DEMO",
+  "modeNamePRODUCTION": "PRODUCTION",
+  "modeNameTESTNET": "TESTNET",
+  "modeProductionUnavailable": "PRODUCTION is disabled in this build.",
+  "modeSimulatorNote": "On the demo page each phone has its own storage. The mode is chosen here, not by the page address.",
+  "modeSubtitle": "The mode decides what money the app works with. Your phrase and addresses are the same in every mode.",
+  "modeSwitch": "Switch",
+  "modeSwitched": "Mode: {mode}",
+  "@modeSwitched": {
+    "placeholders": {
+      "mode": {
+        "type": "Object"
+      }
+    }
+  },
+  "modeTitle": "App mode",
+  "notificationsAccount": "MONVEX account",
+  "notificationsBuy": "Bought {amount}",
+  "@notificationsBuy": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsClear": "Clear all",
+  "notificationsDevice": "On this device",
+  "notificationsEmpty": "Incoming payments, transfers and swaps will appear here",
+  "notificationsFailed": "Transfer of {amount} failed",
+  "@notificationsFailed": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsIn": "Received {amount}",
+  "@notificationsIn": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsMarkAll": "Mark all as read",
+  "notificationsOut": "Sent {amount}",
+  "@notificationsOut": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsReceived": "Received {amount} {symbol}",
+  "@notificationsReceived": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsSell": "Sold {amount}",
+  "@notificationsSell": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsSignIn": "Sign in to a MONVEX account to also get notifications from the server.",
+  "notificationsSwap": "Swapped {from} → {to}",
+  "@notificationsSwap": {
+    "placeholders": {
+      "from": {
+        "type": "Object"
+      },
+      "to": {
+        "type": "Object"
+      }
+    }
+  },
+  "notificationsTitle": "Notifications",
+  "onboardingNext": "Next",
+  "onboardingSkip": "Skip",
+  "onboardingText1": "The recovery phrase is created and encrypted on the device. MONVEX servers never see it.",
+  "onboardingText2": "Ethereum, TRON and Bitcoin test networks, with address checks before every transfer.",
+  "onboardingText3": "Start on test networks, where coins have no value, or switch to the demo balance in Settings.",
+  "onboardingTitle1": "Your keys stay on this phone",
+  "onboardingTitle2": "Send, receive, pay by QR",
+  "onboardingTitle3": "Try it without risk",
+  "payAmountLabel": "Amount, {symbol}",
+  "@payAmountLabel": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "payChangeAmount": "Change amount",
+  "payClear": "Clear",
+  "payCopyLink": "Copy link",
+  "payCreateRequest": "Create QR code",
+  "payFromQr": "Details come from a payment request. Check the address and amount before sending.",
+  "payInvalid": "Couldn't recognize an address or payment link",
+  "payLinkCopied": "Payment link copied",
+  "payManualLabel": "Payment link or address",
+  "payRequestAmount": "Request amount",
+  "payRequestExpired": "This payment request is no longer open.",
+  "payRequestFrom": "Payment request: {name}",
+  "@payRequestFrom": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "payRequestLabel": "Payment request",
+  "payRequestModeMismatch": "This payment request was created in {mode} mode. Switch to that mode to pay it.",
+  "@payRequestModeMismatch": {
+    "placeholders": {
+      "mode": {
+        "type": "Object"
+      }
+    }
+  },
+  "payScanHint": "Point the camera at a QR code with an address or payment request",
+  "payScanTitle": "Scan to pay",
+  "payWebHint": "On a laptop it is easier to paste the link: on the other phone open Receive → Request amount → Copy link.",
+  "payWrongNetwork": "This address or link is for another network (for example a main network). Only Sepolia, Nile and Testnet4 are supported.",
+  "pickerChooseNetwork": "Choose a network",
+  "pickerNetworks": "{count} networks",
+  "@pickerNetworks": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "pinConfirmSubtitle": "Enter the same PIN again",
+  "pinConfirmTitle": "Repeat the PIN",
+  "pinCreateFailed": "Couldn't save the wallet. Please start again.",
+  "pinCreating": "Creating your wallet…",
+  "pinDelete": "Delete",
+  "pinEnterTitle": "Enter your PIN",
+  "pinLocked": "Too many attempts. Try again in {time}",
+  "@pinLocked": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "pinMismatch": "The PINs don't match. Try again.",
+  "pinSetSubtitle": "6 digits to unlock and confirm",
+  "pinSetTitle": "Create a PIN",
+  "pinUseBiometrics": "Use biometrics",
+  "pinWeak": "This PIN is too simple. Avoid repeated or sequential digits.",
+  "pinWrong": "Wrong PIN. Attempts before lock: {n}",
+  "@pinWrong": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "portfolioChange": "24h change",
+  "portfolioEmpty": "No assets yet",
+  "pricesDemoNote": "Demo prices, not market data",
+  "receiveCopied": "Address copied",
+  "receiveNetworkOnly": "Network: {network}",
+  "@receiveNetworkOnly": {
+    "placeholders": {
+      "network": {
+        "type": "Object"
+      }
+    }
+  },
+  "receivePickTitle": "What to receive?",
+  "receiveQrLabel": "Address QR code",
+  "receiveTitle": "Receive {symbol}",
+  "@receiveTitle": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "receiveUsdtWarning": "This is a TRON network address. Don't send USDT from Ethereum here.",
+  "receiveWarning": "Send only {asset} on {network} to this address. Coins from another network may be lost.",
+  "@receiveWarning": {
+    "placeholders": {
+      "asset": {
+        "type": "Object"
+      },
+      "network": {
+        "type": "Object"
+      }
+    }
+  },
+  "receiveYourAddress": "Your address",
+  "resetConfirm": "Delete wallet",
+  "resetForgotText": "A PIN can't be recovered. Delete the wallet from this phone and restore it with your secret phrase — your funds stay where they are.",
+  "resetForgotTitle": "Forgot your PIN?",
+  "resetPinReason": "Confirm wallet deletion",
+  "resetText": "The wallet will be removed from this phone. You can only restore it with your secret phrase.",
+  "resetTitle": "Delete wallet",
+  "resetTypeWord": "Type {word} to confirm",
+  "@resetTypeWord": {
+    "placeholders": {
+      "word": {
+        "type": "Object"
+      }
+    }
+  },
+  "resetWarning": "Without the secret phrase, access to your funds will be lost forever.",
+  "resultDone": "Done",
+  "resultError": "Error",
+  "resultErrorsKey": "Couldn't access the wallet key.",
+  "resultErrorsNetwork": "No network connection. The transaction wasn't sent.",
+  "resultErrorsRejected": "The network rejected the transaction.",
+  "resultErrorsRejectedWith": "The network rejected the transaction: {message}",
+  "@resultErrorsRejectedWith": {
+    "placeholders": {
+      "message": {
+        "type": "Object"
+      }
+    }
+  },
+  "resultErrorsTampered": "The node returned a transaction that doesn't match yours. Signing was cancelled.",
+  "resultOpenExplorer": "Open in explorer",
+  "resultPendingNote": "The transaction will show in history as “Pending”.",
+  "resultRetry": "Try again",
+  "resultSending": "Sending…",
+  "resultSent": "Sent",
+  "resultUnknown": "No answer from the network",
+  "resultUnknownHistory": "Open history",
+  "resultUnknownText": "The transfer was signed and handed over, but the network did not reply. It may still go through. Do not send it again yet: MONVEX keeps checking and shows the result in History.",
+  "scanAllow": "Allow camera",
+  "scanHint": "Point the camera at the address QR code",
+  "scanPermission": "Camera access is needed to scan an address.",
+  "scanTitle": "Scan QR",
+  "scanUnsupported": "This QR code uses a format MONVEX does not support, such as a token contract call.",
+  "securityActiveNow": "active now",
+  "securityActivity": "Security events on this device",
+  "securityBiometricNote": "The operating system releases the wallet key only after your fingerprint or face matches. Adding a new fingerprint or face turns this off until you enter the PIN again.",
+  "securityBrowser": "Browser",
+  "securityCheckAutoLock": "Auto-lock within 1 minute",
+  "securityCheckBio": "Biometric login",
+  "securityCheckBioNA": "Biometrics unavailable on this device",
+  "securityCheckHide": "Balance hidden on launch",
+  "securityCheckPin": "PIN code is set",
+  "securityDemoPhone": "Phone {id}",
+  "@securityDemoPhone": {
+    "placeholders": {
+      "id": {
+        "type": "Object"
+      }
+    }
+  },
+  "securityDevices": "Devices",
+  "securityEventBioOff": "Biometrics turned off",
+  "securityEventBioOn": "Biometrics turned on",
+  "securityEventCreated": "Wallet created",
+  "securityEventPinChanged": "PIN changed",
+  "securityEventPinFailed": "Wrong PIN",
+  "securityEventSeedViewed": "Recovery phrase viewed",
+  "securityEventUnlockBio": "Unlocked with biometrics",
+  "securityEventUnlockPin": "Unlocked with PIN",
+  "securityHideOnStart": "Hide balance on launch",
+  "securityLevel": "Protection level",
+  "securityLevelHigh": "High",
+  "securityLevelLow": "Low",
+  "securityLevelMedium": "Medium",
+  "securityLogin": "Sign-in",
+  "securityNoActivity": "No events yet",
+  "securityPrivacy": "Privacy",
+  "securityRecovery": "Recovery",
+  "securityRowHint": "PIN, biometrics, devices",
+  "securityScreenshotText": "Delete the screenshot. Anyone who sees it can take your funds. Keep the phrase on paper only.",
+  "securityScreenshotTitle": "Screenshot of your secret phrase",
+  "securityScreenshots": "Screenshot protection",
+  "securityScreenshotsValue": "Phrase screens",
+  "securityThisDevice": "This device",
+  "securityTitle": "Security",
+  "seedDone": "I've written it down",
+  "seedInstructions": "Write the words down on paper, in order. Don't take photos or keep them in notes.",
+  "seedNoPhoto": "Never show the phrase to anyone. Screenshots are blocked on this screen.",
+  "seedRegenerated": "This is a new phrase. The previous one is no longer valid — write this one down.",
+  "seedReveal": "Reveal",
+  "seedTitle": "Secret phrase",
+  "sellAuthReason": "Confirm the demo sale",
+  "sellCard": "Card number for payout",
+  "sellCardHint": "The number is checked on the device and never stored",
+  "sellCardInvalid": "Check the card number",
+  "sellEnterAmount": "Enter an amount to see the quote",
+  "sellReceiveIn": "Receive in",
+  "sellSell": "Sell",
+  "sellSuccessTitle": "Sale order created",
+  "sellTitle": "Sell",
+  "sellYouGet": "You get ≈ {amount}",
+  "@sellYouGet": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "sellYouSell": "You sell",
+  "sendAmount": "Amount",
+  "sendAuthReason": "Confirm sending {amount}",
+  "@sendAuthReason": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      }
+    }
+  },
+  "sendAvailable": "Available",
+  "sendBtcReceiveOnly": "Sending BTC is not available yet. You can receive Testnet4 BTC.",
+  "sendContactMatch": "Contact: {name}",
+  "@sendContactMatch": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "sendErrorsAddressChecksum": "The address has a typo: the checksum doesn't match",
+  "sendErrorsAddressFormat": "This doesn't look like an address on this network",
+  "sendErrorsAddressNetwork": "This is an address from another network. A {network} address is needed",
+  "@sendErrorsAddressNetwork": {
+    "placeholders": {
+      "network": {
+        "type": "Object"
+      }
+    }
+  },
+  "sendErrorsAmountFormat": "Invalid amount",
+  "sendErrorsAmountZero": "The amount must be greater than zero",
+  "sendErrorsInsufficientFunds": "Insufficient funds",
+  "sendErrorsInsufficientWithFee": "Not enough funds to cover the network fee",
+  "sendErrorsNeedFeeCoin": "~{amount} more {symbol} needed for the network fee",
+  "@sendErrorsNeedFeeCoin": {
+    "placeholders": {
+      "amount": {
+        "type": "Object"
+      },
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "sendFeeEstimate": "Network fee",
+  "sendFeeUnavailable": "Couldn't estimate the fee",
+  "sendMax": "Max",
+  "sendNetwork": "Network: {network}",
+  "@sendNetwork": {
+    "placeholders": {
+      "network": {
+        "type": "Object"
+      }
+    }
+  },
+  "sendNetworkSelect": "Network",
+  "sendNotInMode": "This asset can't be sent in the current mode.",
+  "sendPaste": "Paste",
+  "sendPickTitle": "What to send?",
+  "sendRecipient": "Recipient address",
+  "sendScan": "Scan QR",
+  "sendTitle": "Send {symbol}",
+  "@sendTitle": {
+    "placeholders": {
+      "symbol": {
+        "type": "Object"
+      }
+    }
+  },
+  "sendToggleCurrency": "Enter in fiat or in coin",
+  "settingsAbout": "About",
+  "settingsAccountHint": "Notifications and transfer tracking",
+  "settingsAutoLock": "Auto-lock",
+  "settingsBiometrics": "Biometrics",
+  "settingsBiometricsUnavailable": "Unavailable",
+  "settingsChangePin": "Change PIN",
+  "settingsCurrency": "Currency",
+  "settingsDeleteWallet": "Delete wallet",
+  "settingsGeneral": "General",
+  "settingsLanguage": "Language",
+  "settingsLegacyNote": "Wallets from the previous MONVEX app are restored with the recovery phrase; addresses stay the same.",
+  "settingsLockMin": "{n} min",
+  "@settingsLockMin": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "settingsLockNow": "Immediately",
+  "settingsMode": "App mode",
+  "settingsNetwork": "Network",
+  "settingsNetworkDemo": "Demo ledger",
+  "settingsNetworkTest": "Testnet",
+  "settingsNotifications": "Transfer notifications",
+  "settingsPayments": "Payments",
+  "settingsProfile": "Profile and account",
+  "settingsRestartOk": "Restart",
+  "settingsRestartText": "The app needs to restart to change the text direction.",
+  "settingsRestartTitle": "The app will restart",
+  "settingsSecurity": "Security",
+  "settingsShowSeed": "Show secret phrase",
+  "settingsTheme": "Theme",
+  "settingsThemeDark": "Dark",
+  "settingsThemeLight": "Light",
+  "settingsThemeSystem": "System",
+  "settingsTitle": "Settings",
+  "showSeedAck": "I understand the risk",
+  "showSeedAuthReason": "Enter your PIN to view the phrase",
+  "showSeedShow": "Show phrase",
+  "showSeedTitle": "Secret phrase",
+  "showSeedWarningText": "Anyone who sees the phrase gets full access to your funds. Support will never ask for it.",
+  "showSeedWarningTitle": "Make sure nobody is watching",
+  "swapAmount": "Amount",
+  "swapAuthReason": "Confirm the swap",
+  "swapFee": "Swap fee {pct}%",
+  "@swapFee": {
+    "placeholders": {
+      "pct": {
+        "type": "Object"
+      }
+    }
+  },
+  "swapFlip": "Swap direction",
+  "swapFrom": "You give",
+  "swapRate": "Rate",
+  "swapSubmit": "Swap",
+  "swapSuccessTitle": "Swap complete",
+  "swapTitle": "Swap",
+  "swapTo": "You get",
+  "swapTooSmall": "Amount is too small to swap",
+  "swapYouGet": "You will get",
+  "tabsAnalytics": "Analytics",
+  "tabsHistory": "History",
+  "tabsPortfolio": "Portfolio",
+  "tabsSettings": "Settings",
+  "tabsWallet": "Wallet",
+  "testnetLabel": "Testnet",
+  "txAmount": "Amount",
+  "txConfirmations": "Confirmations: {n} of {total}",
+  "@txConfirmations": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "txDate": "Date",
+  "txDemoHash": "Demo hash: this transaction does not exist on a blockchain.",
+  "txFee": "Fee",
+  "txFrom": "From",
+  "txHash": "Transaction hash",
+  "txHashCopied": "Hash copied",
+  "txNetwork": "Network",
+  "txOpenExplorer": "Open in explorer",
+  "txSimulated": "Simulated",
+  "txStatus": "Status",
+  "txStepConfirmed": "Confirmed by the network",
+  "txStepFailed": "The network rejected the transaction",
+  "txStepIncluded": "Included in a block",
+  "txStepSent": "Sent to the network",
+  "txTitle": "Transaction",
+  "txTo": "To",
+  "txTracked": "MONVEX tracking: {status}",
+  "@txTracked": {
+    "placeholders": {
+      "status": {
+        "type": "Object"
+      }
+    }
+  },
+  "txType": "Type",
+  "txUncertain": "Checking whether the network received it",
+  "unlockBioPrompt": "Unlock {app}",
+  "@unlockBioPrompt": {
+    "placeholders": {
+      "app": {
+        "type": "Object"
+      }
+    }
+  },
+  "unlockBiometricFailed": "Biometrics didn't work. Enter your PIN.",
+  "unlockForgot": "Forgot PIN?",
+  "unlockTitle": "Enter your PIN",
+  "verifyBackToPhrase": "View the phrase again",
+  "verifySubtitle": "Pick the right words. If you make a mistake, we'll create a new phrase and you'll need to write it down again.",
+  "verifyTitle": "Check your phrase",
+  "verifyWordN": "Word #{n}",
+  "@verifyWordN": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "verifyWrong": "Wrong word. Check what you wrote down.",
+  "verifyWrongRestart": "Wrong word. For safety, we're creating a new phrase — write it down again.",
+  "walletErrorStorage": "Couldn't read the secure storage of this device.",
+  "welcomeCreate": "Create wallet",
+  "welcomeImport": "I already have a wallet",
+  "welcomeSubtitle": "Your keys. Your coins.",
+  "welcomeTerms": "By continuing, you agree to the",
+  "welcomeTermsLink": "Terms of Use"
+}

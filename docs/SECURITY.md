@@ -1,115 +1,210 @@
-# MONVEX — безопасность
+# MONVEX security model
 
-Состояние на 18.12.2026. Документ описывает то, что реально реализовано в коде, а не целевую картину. Приложение не готово к работе с реальными деньгами.
+Status: **pre-production.** Nothing in this repository has had an external security review; the internal one is in [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md), and [`THREAT_MODEL.md`](THREAT_MODEL.md) lists who might attack. PRODUCTION
+mode is disabled in the app (`productionReady = false`) and refused by the API unless four
+operator flags are set. This document describes what the code does today and where it falls short.
+The previous Expo-era document is kept at [`legacy/SECURITY_expo_ru.md`](legacy/SECURITY_expo_ru.md).
 
-## 1. Что защищаем
+## 1. Principles
 
-| Актив | Где находится | Покидает устройство? |
-|---|---|---|
-| Сид-фраза (BIP39, 24 слова) | Keychain (iOS) / Android Keystore через `expo-secure-store`; в вебе — `localStorage` | Нет. Не отправляется по сети, не пишется в логи и аналитику |
-| Приватные ключи | Не хранятся. Выводятся из фразы на время подписи и затираются (`withPrivateKey`) | Нет |
-| Хэш и соль PIN (scrypt) | Там же, где фраза | Нет |
-| Счётчик ошибок PIN, время блокировки | Там же | Нет |
-| Адреса, настройки, адресная книга, уведомления, журнал безопасности | `AsyncStorage` (не шифруется) | Нет |
-| Подписанные транзакции | Отправляются в RPC тестовой сети | Да, по определению |
+| Rule | Where it is enforced |
+| --- | --- |
+| The recovery phrase and private keys never leave the phone | `apps/mobile/lib/core/security/vault.dart`, `core/crypto/*`. The API has no field that could carry a key or phrase (`TransactionCreate` uses `extra=forbid`) |
+| Transactions are signed on the device | `core/crypto/eth_signer.dart`, `core/crypto/tron_tx.dart`; the backend has no signing code |
+| The server never trusts a client report | `apps/backend/app/modules/transactions/service.py`: a report stays `pending` until the server reads the chain itself |
+| Test and demo value is never presented as real money | Mode banner on every screen, `DEMO`/`TESTNET` labels, `NOT_CONFIGURED` for missing integrations |
+| No secrets in the app or web bundle | Mobile: only `MONVEX_API_URL` (public). Web: only `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`. Chain providers are keyless public endpoints |
 
-## 2. Как это устроено сейчас
+## 2. Wallet keys (mobile)
 
-**Генерация фразы.** `@scure/bip39`, 256 бит энтропии из `crypto.getRandomValues` (`react-native-get-random-values`). Если безопасного генератора нет, приложение не даёт создать кошелёк (`hasSecureRandom`). Собственной криптографии нет.
+### Generation and derivation
 
-**Вывод ключей.** `@scure/bip32`. ETH `m/44'/60'/0'/0/0`, TRON `m/44'/195'/0'/0/0`, BTC `m/84'/1'/0'/0/0`. Пути и адреса проверены тестами на публичных векторах.
+- New phrases are 24 BIP-39 words (256-bit entropy) from `Random.secure()`, the platform CSPRNG.
+  Import accepts 12 or 24 words, checked word by word and by BIP-39 checksum.
+- Derivation paths are fixed and must never change, or existing wallets become unreachable:
 
-**Хранение фразы.** `SecureStore.setItemAsync` с `keychainAccessible: WHEN_UNLOCKED_THIS_DEVICE_ONLY`, **без** `requireAuthentication`. Значит:
-- на iOS фраза лежит в Keychain, доступна только при разблокированном устройстве и не попадает в резервные копии iCloud;
-- на Android значение шифруется ключом Android Keystore (аппаратным, если устройство его поддерживает);
-- прочитать фразу может **любой код внутри процесса приложения** без PIN и биометрии.
+  | Chain | Path | Address type |
+  | --- | --- | --- |
+  | Ethereum Sepolia | `m/44'/60'/0'/0/0` | EIP-55 checksummed |
+  | TRON Nile | `m/44'/195'/0'/0/0` | Base58Check `T…` |
+  | Bitcoin Testnet4 | `m/84'/1'/0'/0/0` | BIP-84 P2WPKH `tb1q…` |
 
-**PIN.** 6 цифр, слабые комбинации запрещены, scrypt (N=2^14, r=8, p=1, 32 байта) с солью 16 байт, сравнение за постоянное время. Блокировка: 1 минута после 5 ошибок, 15 минут после 10.
+- The paths and addresses match the legacy Expo app byte for byte. `tools/vectors/generate.mjs` produces
+  reference values with the legacy libraries (ethers, @scure, @noble), and
+  `apps/mobile/test/crypto_vectors_test.dart` checks seed, keys, addresses, an EIP-1559 signed
+  transaction, a TRON signature and `personal_sign` against them.
+- No custom cryptography: BIP-39/32, secp256k1, Keccak-256, SHA-256, scrypt and AES-GCM come from
+  `blockchain_utils`. The only hand-written encoder is RLP (a serialisation format, not cryptography),
+  covered by the byte-exact EIP-1559 vector.
 
-**Биометрия.** `expo-local-authentication` (`authenticateAsync`, без запасного кода устройства). Это **проверка в интерфейсе**: успешный результат разрешает перейти дальше, но не открывает ключ. Фраза и ключи с биометрией криптографически не связаны.
+### Storage at rest
 
-**Автоблокировка.** По `AppState`: через 0 / 60 / 300 секунд в фоне. Шторка в переключателе приложений (iOS — `enableAppSwitcherProtectionAsync`, все платформы — заглушка при `inactive`).
+- The phrase is encrypted with **AES-256-GCM**. The key is derived from the 6-digit PIN with
+  **scrypt (N = 2¹⁴, r = 8, p = 1)** and a random 16-byte salt; the envelope version string is the
+  associated data, so a tampered envelope fails to decrypt. The scrypt output is checked against
+  the legacy implementation (`pinKdf` vector).
+- The envelope is stored with `flutter_secure_storage`: Android Keystore-backed encrypted storage
+  (`resetOnError: false`, so a keystore problem never silently wipes the wallet) and the iOS Keychain
+  with `unlocked_this_device`, not synchronised to iCloud. `android:allowBackup="false"`.
+- The phrase is never written in plain text. The widget test
+  `test/app_flow_test.dart` checks that neither secure storage nor preferences contain any phrase word
+  after a wallet is imported.
+- The legacy app's plain-text key `vault.mnemonic.v1` is **not** read. Existing users restore with
+  their phrase (documented in the app).
 
-**Экраны с фразой.** Запрет скриншотов и записи экрана (`preventScreenCaptureAsync`), предупреждение, если скриншот всё же сделан (iOS сообщает об этом после факта). Копирования фразы кнопкой нет.
+### PIN and lockout
 
-**Логи.** Свой логгер пишет только в режиме разработки и вычищает строки, похожие на фразу (12+ слов) или 64-символьный hex. Других вызовов `console.*` в коде нет. Аналитики и отчётов об ошибках нет.
+- PINs that are one repeated digit, a straight run (123456, 987654) or on a short common list are
+  refused.
+- 5 wrong PINs lock entry for 1 minute, 10 for 15 minutes, 15 for 1 hour, 20 and more for 24 hours.
+  Counters live in secure storage. An attempt is counted before the key is derived, so closing the app
+  gives no free guess, and attempts run one at a time.
+- While the app is running a lock also has to run out on a timer that the phone's settings cannot change.
+  A clock that was moved back starts the lock again.
 
-**Отправка.** Перед подписью: проверка адреса (контрольные суммы), PIN или биометрия, экран подтверждения. Для TRON неподписанная транзакция от TronGrid разбирается и сверяется с намерением пользователя (получатель, сумма, контракт, лимит комиссии, срок) — `src/core/chains/tronTx.ts`.
+**Limitations (honest):**
 
-**Режимы.** DEMO, TESTNET, PRODUCTION задаются в `src/env/`. PRODUCTION включить нельзя: `productionBlockers()` возвращает список невыполненных условий, и `setMode` отказывает. Параметр `?device=` на демо-странице выбирает только раздельное хранилище телефона, а не финансовое окружение.
+- A 6-digit PIN has 10⁶ values. scrypt makes each guess cost tens of milliseconds on a phone, but
+  an attacker who extracts the envelope from the device (root/jailbreak, forensic tools, malware
+  with storage access) can brute-force it offline in hours on dedicated hardware. Protection
+  therefore rests on the platform keeping secure storage private.
+- The lockout is enforced by the app; it is not a hardware counter. After the app is restarted it trusts
+  the device clock, so moving the clock forward can shorten it.
+- Phrases are Dart `String`s while in use. Dart cannot overwrite strings in memory; derived key bytes
+  are wiped after use (`wipe`) but the garbage collector may leave copies. This is best effort.
 
-## 3. Чего в приложении нет (не утверждать обратного)
+### Biometrics
 
-- Фраза и ключи **не** хранятся в Secure Enclave или StrongBox. Secure Enclave работает только с ключами P-256 и не может хранить ключи secp256k1, которые нужны ETH, TRON и BTC; ключи создаются внутри анклава, импортировать готовый ключ нельзя.
-- Биометрия **не** привязана к ключу хранилища.
-- Нет защиты от взлома устройства (jailbreak/root), от отладчика, от подмены приложения, нет закрепления сертификатов (certificate pinning).
-- Нет серверной части, поэтому нет удалённой блокировки, уведомлений о входе и антифрода.
+- Biometrics open the wallet because the operating system releases the PIN-derived key only after a
+  match, not because the app asked and got "yes" (`BiometricKeyStore` in `secure_store.dart`):
+  - **Android 9+:** the key is encrypted under a Keystore key that needs a strong (class 3) biometric for
+    every use. Older versions use the PIN.
+  - **iOS:** a Keychain item with `biometryCurrentSet`, this device only. The Secure Enclave is requested.
+- A newly enrolled finger or face invalidates the key. The app then asks for the PIN.
+- The PIN always works, and biometrics never replace the encryption.
+- **Not verified on a phone.** Whether the key really sits in hardware depends on the device and is not
+  checked by the app, so it promises no hardware protection. It stays a PRODUCTION blocker
+  (`keyProtection`) until it is tried on real devices.
 
-## 4. Модель угроз
+## 3. Before a transaction is signed
 
-| # | Угроза | Сейчас | Остаточный риск | Что сделать до production |
-|---|---|---|---|---|
-| T1 | Кража разблокированного телефона | Автоблокировка, PIN, задержки после ошибок | Средний: PIN 6 цифр | Ограничить автоблокировку снизу, опционально стирать данные после N ошибок |
-| T2 | Кража заблокированного телефона | Keychain/Keystore недоступны без кода устройства | Низкий | — |
-| T3 | Вредоносный код в процессе (взлом, внедрённая библиотека) | Фраза читается без PIN | **Высокий**: PIN и биометрия обходятся | Шифровать фразу ключом, требующим аутентификации пользователя (раздел 5); аудит зависимостей |
-| T4 | Устройство с jailbreak/root | Нет проверки | Высокий | Предупреждать пользователя; не полагаться на клиентские проверки |
-| T5 | Перебор PIN | scrypt, задержки | Средний: счётчик в том же хранилище, задержка зависит от системных часов | Монотонное время; после привязки фразы к PIN перебор теряет смысл без хранилища |
-| T6 | Подмена адреса (буфер обмена, похожие адреса) | Контрольные суммы, предупреждение о похожем адресе, экран подтверждения | Средний | Показ адреса крупно по частям, адресная книга с подтверждением |
-| T7 | Подмена ответа RPC / TronGrid | Проверка неподписанной TRON-транзакции до подписи; ETH собирается локально | Низкий–средний | Несколько независимых RPC, сверка ответов |
-| T8 | Скриншот или запись экрана с фразой | Запрет на экранах фразы, предупреждение | Низкий | — |
-| T9 | Резервная копия устройства | `THIS_DEVICE_ONLY` исключает Keychain из копий | Низкий | Проверить исключение `AsyncStorage` из Android Auto Backup |
-| T10 | Переустановка на iOS | Записи Keychain переживают удаление приложения: после переустановки откроется старый кошелёк со старым PIN | Средний | Решение владельца продукта: при первом запуске после установки стирать Keychain (флаг в `AsyncStorage`) или явно предлагать восстановление |
-| T11 | Веб-версия | Фраза в `localStorage` **открытым текстом** | **Высокий** | Веб — только для демо. В production веб не разрешать или шифровать паролем (WebCrypto, не своим алгоритмом) |
-| T12 | Утечка в логах | Логгер с вычисткой, только в разработке | Низкий | Запрет `console.*` линтером |
-| T13 | Фишинговые демо-операции | Демо-операции только в DEMO, плашка режима, `NOT_CONFIGURED` вместо имитации | Низкий | — |
-| T14 | Остатки секретов в памяти | Байтовые массивы затираются; строки JS и ключ в `ethers.Wallet` — нет | Низкий–средний | Подписывать ETH через `@noble/curves` без создания `Wallet` |
+Every send goes through these checks; any failure stops before the key is derived or used.
 
-## 5. `requireAuthentication`: почему не включено вслепую
+1. **Asset and network:** `assertSendable` requires the asset to be sendable in the current mode
+   (BTC is receive-only; Sepolia USDT exists only in DEMO) and the recipient to be a valid address of
+   the asset's own chain, in normalised form, so coins cannot go out on the wrong network.
+2. **Address input:** EIP-55 checksum enforced for mixed-case Ethereum addresses; Base58Check for
+   TRON; bech32 `tb1` only for Bitcoin (mainnet `bc1`/`1`/`3` are rejected as the wrong network).
+   An address that is valid on another chain gets an explicit "wrong network" error.
+3. **Payment links and QR codes:** EIP-681 with a chain id other than Sepolia is rejected; EIP-681
+   function calls (`ethereum:<token>/transfer?…`) are rejected instead of treating the token contract
+   as the recipient (the legacy app did); payment requests from the API must be open, unexpired,
+   created in the current mode, and point to a valid address of a sendable asset.
+4. **Address poisoning:** a recipient that shares the first and last characters with a past
+   recipient but differs shows a warning that must be acknowledged; incoming USDT below 0.1 is hidden
+   as likely spam.
+5. **Confirmation screen:** what is being signed, asset, network, full recipient, amount, maximum fee and
+   total; notices for self-sends, TRON account activation fees and an earlier transfer whose result is still
+   unknown. The app signs only coin transfers and TRC-20 `transfer`: token approvals are impossible.
+6. **Authorisation:** PIN (or biometrics) decrypts the phrase only for the duration of the send.
+7. **Key check:** the address derived from the key must equal the wallet's address.
+8. **Ethereum:** the RPC's `eth_chainId` must be 11155111; balance must cover amount + maximum fee;
+   the hash returned by the node must equal the locally computed hash (`BROADCAST_MISMATCH`
+   otherwise). RPC failover happens only on transport errors, never on a node's answer.
+9. **TRON:** the unsigned transaction built by TronGrid is decoded from protobuf and checked before
+   signing: transaction id = SHA-256 of the raw data, exactly one contract of the expected type, owner,
+   recipient, amount (or TRC-20 `transfer` call data and contract), no call value, fee limit and
+   expiration within bounds (`verifyUnsignedTronTx`, tested in `test/tron_tx_test.dart`).
 
-`expo-secure-store` умеет хранить значение с `requireAuthentication: true`. По документации библиотеки (`node_modules/expo-secure-store/build/SecureStore.d.ts`):
-- на iOS это `biometryCurrentSet`, на Android — `setUserAuthenticationRequired(true)`;
-- ключ **становится недоступен навсегда**, если пользователь добавит или удалит отпечаток или лицо;
-- на iOS запрос появляется при чтении и перезаписи, на Android — при любой операции;
-- в Expo Go опция не поддерживается, если на устройстве есть биометрия (нет `NSFaceIDUsageDescription`);
-- чтение блокирует JS-поток до ответа пользователя; отмена приходит как ошибка.
+Pending and failed transactions: a broadcast transaction is shown as pending until the chain reports
+a receipt; failures are shown as failed. Nothing is marked complete on the client's word.
 
-Что сломается, если просто добавить опцию к записи фразы:
-1. **Вход по PIN.** Сейчас PIN — запасной путь, когда биометрия недоступна. С опцией фразу нельзя будет прочитать без биометрии, и PIN станет бесполезен для подписи.
-2. **Смена биометрии.** После добавления отпечатка фраза станет нечитаемой. Если пользователь не записал фразу, средства потеряны.
-3. **Устройства без биометрии.** Значение нельзя создать.
-4. **Демонстрация в Expo Go.** Не будет работать.
-5. **Подпись.** `withSeed` вызывается на каждой отправке — запрос биометрии будет появляться дважды (наш и системный).
+If the connection breaks while sending, the transaction may or may not be on the network. The app says
+exactly that, offers no "try again", and keeps looking for the transaction. An Ethereum transfer that never
+appears stays "checking"; a TRON one is marked failed once it has expired on the network.
 
-Предлагаемая схема (требует нативной сборки и отдельного ревью):
-- случайный ключ шифрования данных (DEK) шифрует фразу (AES-GCM из проверенной библиотеки);
-- DEK хранится в двух обёртках: (а) в SecureStore с `requireAuthentication` для биометрии; (б) зашифрованный ключом, выведенным из PIN через scrypt/Argon2 с большим параметром стоимости;
-- при недоступности биометрии (новый отпечаток, отказ датчика) работает PIN-обёртка; при её потере — восстановление по фразе;
-- миграция существующих кошельков: при первом входе после обновления прочитать фразу, создать обёртки, удалить открытую запись, проверить чтение.
+## 4. Screen privacy
 
-## 6. Аппаратная защита на платформах
+- Android: recovery-phrase screens set `FLAG_SECURE` (no screenshots or screen recording).
+- iOS has no equivalent API. The app covers its content with a plain screen whenever it is inactive
+  or in the background, so the app switcher snapshot shows no balances or phrase (same on Android).
+- Auto-lock after 0, 1 or 5 minutes in the background (default 1 minute), and after the same time without a
+  touch (at least one minute); "Lock now" in the settings; "hide balances on launch".
 
-| Платформа | Что доступно | Что это даёт MONVEX |
-|---|---|---|
-| iOS Keychain | Шифрование ключами устройства, классы доступа, `SecAccessControl` с биометрией | Защита фразы при заблокированном устройстве; при `biometryCurrentSet` — привязка к биометрии |
-| iOS Secure Enclave | Только P-256: подпись и ECDH; ключ не покидает анклав | Нельзя подписывать транзакции ETH/TRON/BTC (secp256k1). Можно использовать для обёртки DEK через ECDH |
-| Android Keystore (TEE) | AES/EC/RSA ключи, `setUserAuthenticationRequired`, `setInvalidatedByBiometricEnrollment` | Обёртка DEK с биометрией; secp256k1 не поддерживается |
-| Android StrongBox | Отдельный защищённый чип на части устройств | То же, что TEE, с более сильной изоляцией; наличие нужно проверять |
+## 5. Network and providers
 
-## 7. Что нужно до production (блокеры)
+- Chain access uses public, keyless endpoints (publicnode/dRPC/rpc.sepolia.org, nile.trongrid.io,
+  mempool.space testnet4, Blockscout). No TronGrid or Etherscan key ships in the app.
+- TLS is the platform default. **No certificate pinning** (limitation). A release build refuses a MONVEX API
+  address without HTTPS.
+- Public endpoints can lie about balances or history. They cannot make the app sign something other
+  than what the user confirmed (checks above), but a malicious node can show wrong data.
 
-1. Шифрование фразы по схеме из раздела 5 с миграцией и тестами на устройствах.
-2. Решение по переустановке на iOS (T10).
-3. Запрет или шифрование веб-хранилища (T11).
-4. Подпись ETH без `ethers.Wallet`, обзор затирания памяти (T14).
-5. Конфигурация основных сетей, несколько RPC, сверка ответов (T7).
-6. Монотонный таймер блокировки PIN (T5).
-7. Линтер против `console.*`, проверка зависимостей (`npm audit`, SBOM), закрепление версий.
-8. Исключение данных приложения из Android Auto Backup (T9).
-9. Официальный Bundle ID и подпись сборок (смена Bundle ID после выпуска создаёт новое приложение: данные Keychain/Keystore не переносятся).
-10. Внешний аудит безопасности и пентест, юридическое заключение, лицензированные партнёры.
+## 6. Backend (`apps/backend`)
 
-## 8. Проверки, покрытые тестами
+- Passwords: argon2id. Access tokens: short-lived JWT (15 minutes by default). Refresh tokens: 256-bit
+  random, stored as SHA-256 hashes, rotated on every use. Every exchanged token is remembered, and using one
+  again revokes the session (`REFRESH_TOKEN_REUSED`). For 10 seconds (`MONVEX_REFRESH_RETRY_SECONDS`) a
+  repeat is allowed, because a reload or a lost connection can swallow the answer; the token from the lost
+  answer is retired. Password hashing runs in its own threads. Merchant API keys are hashed the same way and shown once.
+- Reporting a transaction, executing an exchange quote and creating a payment request (app and
+  merchant API) require an `Idempotency-Key`; a replay with a different body is rejected
+  (`409 IDEMPOTENCY_KEY_REUSED`); keys live 24 hours.
+- Rate limits: 10/min on auth endpoints and 240/min elsewhere by default, per process unless
+  `MONVEX_REDIS_URL` is set. Sign-in is also limited to 8 tries per account and address in 15 minutes and 50
+  per account in an hour. IPv6 clients are counted by /64. Behind a proxy set
+  `MONVEX_TRUSTED_PROXY_COUNT`, or every client looks like the proxy.
+- One error format with a request id; internal errors never return stack traces.
+- Security headers on every response (`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`,
+  `Permissions-Policy`, `COOP`; HSTS when `MONVEX_ENV` is staging or production); CORS allowlist.
+- Modes: the `X-App-Mode` header must name an enabled mode; PRODUCTION is refused unless
+  `MONVEX_PRODUCTION_*` flags confirm mainnet configuration, partners, security audit and legal
+  approval.
+- Transaction verification: reports are `pending` (or `simulated` in DEMO). Only the server's own chain
+  read can mark one `confirmed`, and only if sender, recipient, asset and amount match and the network's
+  confirmations are reached (Sepolia 3, Nile 19, Testnet4 1). Mismatches become `failed`.
+- One transaction settles one payment request, and it must be newer than the request. A public submission
+  cannot replace a transaction the network already knows.
+- The server never signs transactions and never stores keys.
+- staging/production settings refuse SQLite, JWT secrets shorter than 32 characters and CORS origins without
+  HTTPS. The API docs pages are off in production.
 
-`__tests__/mnemonic.test.ts`, `derive.test.ts`, `pin.test.ts`, `validate.test.ts`, `tron.test.ts`, `env.test.ts` (PRODUCTION заблокирован), `legacy.test.ts` (миграция ключей не теряет данные), `integrations.test.ts` (никаких имитаций успеха вне DEMO), `network.test.ts` (сетевые ошибки не скрываются).
+## 7. Web (`apps/web`)
 
-Источники по платформам: документация Apple «Protecting keys with the Secure Enclave», документация Android `KeyGenParameterSpec.Builder`, документация `expo-secure-store` из установленного пакета.
+- Static export; only `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL` are read, both public.
+- The web app creates no wallets and handles no keys. Payment pages show a request from the API and
+  hand off to a wallet.
+- Dashboard sessions: the access token is kept in memory only; the rotating refresh token is kept in
+  `sessionStorage` (survives a reload, not closing the tab, not shared between tabs). Script running
+  on the site's origin could read it. A backend-for-frontend with `httpOnly` cookies would remove that
+  exposure and is not implemented.
+- Every built page carries a Content-Security-Policy that allows only our own script files and the page's own
+  inline scripts, each by its SHA-256 hash (`apps/web/scripts/postexport.mjs`). An injected `<script>` or
+  `onclick=` does not run. Requests can go only to the site and the API. Inline styles are allowed, because
+  React writes them.
+- The headers a page cannot set for itself (HSTS, `frame-ancestors`, `nosniff`, `Permissions-Policy`) are ready
+  in `out/_headers` for Netlify and Cloudflare Pages, and in `apps/web/deploy/nginx.conf`. **They protect
+  nothing until a host uses them**, and no host is configured.
+
+## 8. Known gaps and PRODUCTION blockers
+
+| Gap | Status |
+| --- | --- |
+| Biometric key held by the system | Implemented, **not verified on a phone** (`keyProtection` blocker) |
+| External security audit | Not done (`securityAudit` blocker) |
+| Mainnet configuration and reliable RPC providers | Not done (`mainnetConfig` blocker) |
+| Licensed partners for buy/sell/exchange, bank payments, Apple Pay / Google Pay | Not connected; screens show `NOT_CONFIGURED` outside DEMO |
+| Official bundle id / package (`com.monvex.monvex` is a placeholder) | Not done (`bundleId` blocker) |
+| Legal review and licences | Not done (`legal` blocker) |
+| Certificate pinning, root/jailbreak detection | Not implemented |
+| BTC sending (UTXO selection, PSBT signing) | Not implemented; BTC is receive-only |
+| Android/iOS release builds, signing, store review | Not built in this environment (no Android SDK / Xcode) |
+| Web hosting security headers | Ready in the repository, no host yet |
+| `httpOnly`-cookie sessions (BFF) for the dashboard | Not implemented |
+| Second factor and e-mail confirmation for accounts | Not implemented (no mail provider) |
+| Vulnerability disclosure contact | Not set up; add one before any public release |
+
+## 9. Reporting
+
+There is no public disclosure channel yet. Until one exists, report issues privately to the
+repository owner and do not open public issues for vulnerabilities.
