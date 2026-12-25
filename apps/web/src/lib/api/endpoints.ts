@@ -50,6 +50,7 @@ export const PATHS = {
   paymentRequestCancel: "/payment-requests/{request_id}/cancel",
   paymentRequestVerify: "/payment-requests/{request_id}/verify",
   publicPaymentRequest: "/public/payment-requests/{public_id}",
+  publicPayment: "/public/payment-requests/{public_id}/payments",
   merchants: "/merchants",
   merchant: "/merchants/me",
   apiKeys: "/merchants/me/api-keys",
@@ -122,6 +123,12 @@ export function endpoints(api: ApiClient) {
       r<PaymentRequest>(fill(PATHS.paymentRequestVerify, { request_id: id }), { method: "POST" }),
     publicPaymentRequest: (publicId: string) =>
       r<PublicPaymentRequest>(fill(PATHS.publicPaymentRequest, { public_id: publicId }), { auth: false }),
+    submitPayment: (publicId: string, txHash: string) =>
+      r<PublicPaymentRequest>(fill(PATHS.publicPayment, { public_id: publicId }), {
+        method: "POST",
+        auth: false,
+        body: { tx_hash: txHash },
+      }),
 
     merchant: () => r<Merchant>(PATHS.merchant),
     createMerchant: (body: { name: string; website?: string | null; support_email?: string | null }) =>

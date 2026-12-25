@@ -65,7 +65,7 @@ async def list_users(
     size = clamp_limit(limit)
     query = select(User)
     if email:
-        query = query.where(User.email.contains(email.lower()))
+        query = query.where(User.email.contains(email.lower(), autoescape=True))
     rows = list((await db.scalars(apply_cursor(query, User.created_at, User.id, cursor, size))).all())
     next_cursor = encode_cursor(rows[size - 1].created_at, rows[size - 1].id) if len(rows) > size else None
     return Page(

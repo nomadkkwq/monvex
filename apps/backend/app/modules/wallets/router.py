@@ -9,11 +9,12 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import DbDep, UserDep
 from app.core.errors import Conflict, NotFound, ValidationFailed
-from app.db.models import AddressChallenge, Network, Wallet, WalletAddress
+from app.db.models import AddressChallenge, Network, User, Wallet, WalletAddress
 from app.db.types import utcnow
 from app.domain.addresses import check_address
 from app.modules.audit.service import audit
@@ -129,13 +130,20 @@ async def _normalize(db: AsyncSession, network_id: str, address: str) -> tuple[N
     return network, check.address
 
 
-async def _owned_wallet(db: AsyncSession, user_id: uuid.UUID, wallet_id: uuid.UUID) -> Wallet:
-    wallet = await db.scalar(
-        select(Wallet).where(Wallet.id == wallet_id, Wallet.user_id == user_id, Wallet.archived_at.is_(None))
-    )
+async def _owned_wallet(db: AsyncSession, user_id: uuid.UUID, wallet_id: uuid.UUID, *, lock: bool = False) -> Wallet:
+    query = select(Wallet).where(Wallet.id == wallet_id, Wallet.user_id == user_id, Wallet.archived_at.is_(None))
+    wallet = await db.scalar(query.with_for_update() if lock else query)
     if wallet is None:
         raise NotFound("Wallet not found")
     return wallet
+
+
+async def _commit_addresses(db: AsyncSession) -> None:
+    try:
+        await db.commit()
+    except IntegrityError as exc:  # a parallel request registered the same address first
+        await db.rollback()
+        raise Conflict("Address already registered", code="ADDRESS_EXISTS") from exc
 
 
 async def _add_address(db: AsyncSession, user_id: uuid.UUID, wallet: Wallet, item: AddressIn) -> None:
@@ -145,7 +153,7 @@ async def _add_address(db: AsyncSession, user_id: uuid.UUID, wallet: Wallet, ite
             WalletAddress.user_id == user_id, WalletAddress.network_id == network.id, WalletAddress.address == address
         )
     )
-    if exists:
+    if exists or any(a.network_id == network.id and a.address == address for a in wallet.addresses):
         raise Conflict("Address already registered", code="ADDRESS_EXISTS", details={"address": address})
     wallet.addresses.append(
         WalletAddress(user_id=user_id, network_id=network.id, address=address, derivation_path=item.derivation_path)
@@ -164,6 +172,8 @@ async def list_wallets(user: UserDep, db: DbDep) -> list[WalletOut]:
 
 @router.post("", response_model=WalletOut, status_code=status.HTTP_201_CREATED)
 async def create_wallet(body: WalletCreate, user: UserDep, request: Request, db: DbDep) -> WalletOut:
+    # The lock makes parallel requests count one after another.
+    await db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
     count = await db.scalar(
         select(func.count()).select_from(Wallet).where(Wallet.user_id == user.id, Wallet.archived_at.is_(None))
     )
@@ -183,7 +193,7 @@ async def create_wallet(body: WalletCreate, user: UserDep, request: Request, db:
         target_id=wallet.id,
         details={"addresses": len(body.addresses)},
     )
-    await db.commit()
+    await _commit_addresses(db)
     await db.refresh(wallet, ["addresses"])
     return _wallet_out(wallet)
 
@@ -210,11 +220,11 @@ async def archive_wallet(wallet_id: uuid.UUID, user: UserDep, request: Request, 
 
 @router.post("/{wallet_id}/addresses", response_model=WalletOut, status_code=status.HTTP_201_CREATED)
 async def add_address(wallet_id: uuid.UUID, body: AddressIn, user: UserDep, db: DbDep) -> WalletOut:
-    wallet = await _owned_wallet(db, user.id, wallet_id)
+    wallet = await _owned_wallet(db, user.id, wallet_id, lock=True)
     if len(wallet.addresses) >= MAX_ADDRESSES_PER_WALLET:
         raise Conflict("Address limit reached", code="ADDRESS_LIMIT")
     await _add_address(db, user.id, wallet, body)
-    await db.commit()
+    await _commit_addresses(db)
     await db.refresh(wallet, ["addresses"])
     return _wallet_out(wallet)
 
@@ -258,7 +268,9 @@ async def verify_challenge(
     challenge_id: uuid.UUID, body: ChallengeVerify, user: UserDep, request: Request, db: DbDep
 ) -> VerifyOut:
     challenge = await db.scalar(
-        select(AddressChallenge).where(AddressChallenge.id == challenge_id, AddressChallenge.user_id == user.id)
+        select(AddressChallenge)
+        .where(AddressChallenge.id == challenge_id, AddressChallenge.user_id == user.id)
+        .with_for_update()
     )
     if challenge is None:
         raise NotFound("Challenge not found")

@@ -10,9 +10,13 @@ import asyncio
 import contextlib
 import logging
 import time
-from datetime import timedelta
+import uuid
+from collections.abc import Iterator
+from datetime import datetime, timedelta
+from typing import Any
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AppMode, get_settings
 from app.db.models import (
@@ -41,7 +45,7 @@ async def run_once(gateway: ChainGateway, min_age: timedelta = timedelta(seconds
     async with session_factory()() as db:
         txs = (
             await db.scalars(
-                select(TransactionRecord)
+                select(TransactionRecord.id)
                 .where(
                     TransactionRecord.status.in_([TxStatus.PENDING, TxStatus.DROPPED]),
                     TransactionRecord.mode != AppMode.DEMO.value,
@@ -51,16 +55,13 @@ async def run_once(gateway: ChainGateway, min_age: timedelta = timedelta(seconds
                 .limit(BATCH)
             )
         ).all()
-        for tx in txs:
-            await verify_transaction(db, gateway, tx)
-            counts["transactions"] += 1
-
         # Two separate queues: open requests that nobody pays must not keep submitted payments waiting.
         overdue = (
             await db.scalars(
                 select(PaymentRequest)
                 .where(PaymentRequest.status == PaymentRequestStatus.OPEN, PaymentRequest.expires_at <= utcnow())
                 .limit(BATCH)
+                .with_for_update(skip_locked=True)
             )
         ).all()
         for pr in overdue:
@@ -69,7 +70,7 @@ async def run_once(gateway: ChainGateway, min_age: timedelta = timedelta(seconds
 
         submitted = (
             await db.scalars(
-                select(PaymentRequest)
+                select(PaymentRequest.id)
                 .where(
                     PaymentRequest.status == PaymentRequestStatus.PENDING_VERIFICATION,
                     PaymentRequest.mode != AppMode.DEMO.value,
@@ -78,12 +79,40 @@ async def run_once(gateway: ChainGateway, min_age: timedelta = timedelta(seconds
                 .limit(BATCH)
             )
         ).all()
-        for pr in submitted:
-            await verify_payment_request(db, gateway, pr)
-            pr.updated_at = utcnow()  # goes to the back of the queue
-            await db.commit()
-            counts["payment_requests"] += 1
+
+    # One record at a time, each in its own session: a record that cannot be processed must not stop the others.
+    for tx_id in txs:
+        with _isolated("transaction", tx_id):
+            async with session_factory()() as db:
+                tx = await db.get(TransactionRecord, tx_id)
+                if tx is not None:
+                    await _to_back(db, TransactionRecord, tx_id, last_checked_at=utcnow())
+                    await verify_transaction(db, gateway, tx)
+                    counts["transactions"] += 1
+    for pr_id in submitted:
+        with _isolated("payment_request", pr_id):
+            async with session_factory()() as db:
+                request = await db.get(PaymentRequest, pr_id)
+                if request is not None:
+                    await _to_back(db, PaymentRequest, pr_id, updated_at=utcnow())
+                    await verify_payment_request(db, gateway, request)
+                    await db.commit()
+                    counts["payment_requests"] += 1
     return counts
+
+
+@contextlib.contextmanager
+def _isolated(kind: str, record_id: uuid.UUID) -> Iterator[None]:
+    try:
+        yield
+    except Exception:
+        log.exception("poller could not process a record", extra={"kind": kind, "record_id": str(record_id)})
+
+
+async def _to_back(db: AsyncSession, model: Any, record_id: uuid.UUID, **moment: datetime) -> None:
+    """Moves a record to the end of the queue before it is processed, so a failing one cannot stay in front."""
+    await db.execute(update(model).where(model.id == record_id).values(**moment))
+    await db.commit()
 
 
 async def cleanup() -> None:

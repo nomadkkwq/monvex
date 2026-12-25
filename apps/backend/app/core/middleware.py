@@ -63,6 +63,21 @@ def find_forbidden_field(value: Any, path: str = "$") -> str | None:
     return None
 
 
+def has_unstorable_text(value: Any) -> bool:
+    """NUL characters and lone surrogates: valid in JSON, but PostgreSQL text columns cannot hold them."""
+    if isinstance(value, str):
+        return "\x00" in value or any("\ud800" <= c <= "\udfff" for c in value)
+    if isinstance(value, dict):
+        return any(has_unstorable_text(k) or has_unstorable_text(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(has_unstorable_text(v) for v in value)
+    return False
+
+
+def _error(code: str, message: str, request_id: str | None, *, retryable: bool = False, **extra: Any) -> dict[str, Any]:
+    return {"error": {"code": code, "message": message, "retryable": retryable, "request_id": request_id, **extra}}
+
+
 def _json_response(status: int, body: dict[str, Any], request_id: str | None) -> tuple[Message, Message]:
     raw = json.dumps(body).encode()
     headers = [(b"content-type", b"application/json"), (b"content-length", str(len(raw)).encode())]
@@ -98,8 +113,12 @@ class RequestContextMiddleware:
         request_id = incoming if _REQUEST_ID.match(incoming) else uuid.uuid4().hex
         scope.setdefault("state", {})["request_id"] = request_id
 
+        started = False
+
         async def send_wrapper(message: Message) -> None:
+            nonlocal started
             if message["type"] == "http.response.start":
+                started = True
                 headers = MutableHeaders(scope=message)
                 headers["x-request-id"] = request_id
                 for name, value in self.SECURITY_HEADERS:
@@ -110,7 +129,18 @@ class RequestContextMiddleware:
                     headers.setdefault("strict-transport-security", "max-age=63072000; includeSubDomains")
             await send(message)
 
-        await self.app(scope, receive, send_wrapper)
+        try:
+            await self.app(scope, receive, send_wrapper)
+        except Exception:
+            if started:
+                raise
+            # Answered here, inside the CORS middleware: Starlette's own handler sits outside it, and a browser
+            # reports a response without CORS headers as a network failure.
+            logging.getLogger("monvex.errors").exception("unhandled error", extra={"request_id": request_id})
+            for part in _json_response(
+                500, _error("INTERNAL_ERROR", "Internal server error", request_id, retryable=True), None
+            ):
+                await send_wrapper(part)
 
 
 class BodyGuardMiddleware:
@@ -126,11 +156,23 @@ class BodyGuardMiddleware:
         self.max_body_bytes = max_body_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS", "DELETE"):
+        if scope["type"] != "http" or scope["method"] == "OPTIONS":
             await self.app(scope, receive, send)
             return
 
         request_id = scope.get("state", {}).get("request_id")
+
+        async def reject(status: int, body: dict[str, Any]) -> None:
+            for part in _json_response(status, body, request_id):
+                await send(part)
+
+        invalid = _error("VALIDATION_ERROR", "Request contains characters that are not allowed", request_id)
+        if "\x00" in scope.get("path", "") or b"%00" in scope.get("query_string", b""):
+            await reject(422, invalid)
+            return
+        if scope["method"] in ("GET", "HEAD"):
+            await self.app(scope, receive, send)
+            return
         chunks: list[bytes] = []
         size = 0
         more = True
@@ -141,52 +183,32 @@ class BodyGuardMiddleware:
             body = message.get("body", b"")
             size += len(body)
             if size > self.max_body_bytes:
-                start, end = _json_response(
-                    413,
-                    {
-                        "error": {
-                            "code": "PAYLOAD_TOO_LARGE",
-                            "message": "Request body too large",
-                            "retryable": False,
-                            "request_id": request_id,
-                        }
-                    },
-                    request_id,
-                )
-                await send(start)
-                await send(end)
+                await reject(413, _error("PAYLOAD_TOO_LARGE", "Request body too large", request_id))
                 return
             chunks.append(body)
             more = message.get("more_body", False)
         raw = b"".join(chunks)
 
-        content_type = dict(scope.get("headers") or []).get(b"content-type", b"").decode("latin-1")
-        if raw and "json" in content_type:
+        if raw:  # whatever the content type says: a missing one must not get a phrase past the guard
             try:
                 parsed = json.loads(raw)
-            except (ValueError, UnicodeDecodeError):
-                parsed = None  # FastAPI will answer with a validation error
-            field = find_forbidden_field(parsed) if parsed is not None else None
+                field = find_forbidden_field(parsed)
+                unstorable = has_unstorable_text(parsed)
+            except RecursionError:
+                await reject(422, _error("VALIDATION_ERROR", "Request body is nested too deeply", request_id))
+                return
+            except ValueError:
+                field, unstorable = None, False  # FastAPI will answer with a validation error
             if field:
                 log.warning(
                     "forbidden field rejected",
                     extra={"field_path": field, "request_id": request_id, "path": scope.get("path")},
                 )
-                start, end = _json_response(
-                    400,
-                    {
-                        "error": {
-                            "code": "FORBIDDEN_FIELD",
-                            "message": "Secret wallet material must never be sent to the server",
-                            "retryable": False,
-                            "request_id": request_id,
-                            "details": {"field": field},
-                        }
-                    },
-                    request_id,
-                )
-                await send(start)
-                await send(end)
+                text = "Secret wallet material must never be sent to the server"
+                await reject(400, _error("FORBIDDEN_FIELD", text, request_id, details={"field": field}))
+                return
+            if unstorable:
+                await reject(422, invalid)
                 return
 
         replayed = False

@@ -1,6 +1,7 @@
 .page {
   min-height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: start;
   gap: 20px;
@@ -19,6 +20,7 @@
   width: min(480px, 100%);
   min-height: 560px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-content: start;
 }
@@ -40,9 +42,15 @@
   letter-spacing: -0.03em;
   line-height: 1.15;
   margin: 4px 0;
+  overflow-wrap: anywhere; /* up to 18 decimals are shown, never cut */
+}
+
+.header > :first-child {
+  min-width: 0;
 }
 
 .memo {
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-style: italic;
 }

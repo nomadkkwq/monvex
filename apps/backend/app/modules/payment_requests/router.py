@@ -63,7 +63,7 @@ async def list_payment_requests(
     rows = list(
         (await db.scalars(apply_cursor(query, PaymentRequest.created_at, PaymentRequest.id, cursor, size))).all()
     )
-    expired = [service.expire_if_needed(db, pr) for pr in rows]
+    expired = [await service.expire_overdue(db, pr) for pr in rows]
     if any(expired):
         await db.commit()
     assets = {a.id: a for a in (await db.scalars(select(Asset))).all()}

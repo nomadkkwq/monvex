@@ -31,7 +31,7 @@ flutter analyze
 flutter test
 ```
 
-Last run in this repository: format clean, `flutter analyze` no issues, `flutter test` 91 passed.
+Last run in this repository: format clean, `flutter analyze` no issues, `flutter test` 125 passed.
 Android and iOS builds were **not** run here (no Android SDK; iOS needs macOS/Xcode).
 
 ## Tests

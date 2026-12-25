@@ -37,6 +37,7 @@ class OutboxEntry {
     this.requiredConfirmations,
     this.read = false,
     this.uncertain = false,
+    this.paymentSubmitted = false,
   });
 
   factory OutboxEntry.fromJson(Map<String, dynamic> j) => OutboxEntry(
@@ -71,6 +72,7 @@ class OutboxEntry {
     requiredConfirmations: (j['requiredConfirmations'] as num?)?.toInt(),
     read: j['read'] == true,
     uncertain: j['uncertain'] == true,
+    paymentSubmitted: j['paymentSubmitted'] == true,
   );
 
   final String hash;
@@ -101,7 +103,11 @@ class OutboxEntry {
   /// The network never answered the broadcast, so the transfer may or may not exist.
   final bool uncertain;
 
+  /// The recipient's payment request knows about this transfer (or has refused it for good).
+  final bool paymentSubmitted;
+
   OutboxEntry copyWith({
+    bool? paymentSubmitted,
     bool? uncertain,
     TxStatus? status,
     String? apiTxId,
@@ -131,6 +137,7 @@ class OutboxEntry {
     requiredConfirmations: requiredConfirmations ?? this.requiredConfirmations,
     read: read ?? this.read,
     uncertain: uncertain ?? this.uncertain,
+    paymentSubmitted: paymentSubmitted ?? this.paymentSubmitted,
   );
 
   ChainTx toChainTx() => ChainTx(
@@ -169,6 +176,7 @@ class OutboxEntry {
     'requiredConfirmations': requiredConfirmations,
     'read': read,
     'uncertain': uncertain,
+    'paymentSubmitted': paymentSubmitted,
   };
 }
 
@@ -297,6 +305,27 @@ class OutboxNotifier extends Notifier<List<OutboxEntry>> {
             if (e.apiTxId == null &&
                 const {400, 409, 422}.contains(error.status)) {
               e = e.copyWith(apiStatus: 'rejected');
+            }
+          }
+        }
+        // Reporting to the account links the payment as well. Without one, the request itself is told.
+        final requestId = e.paymentRequestId;
+        if (mode == AppMode.testnet &&
+            requestId != null &&
+            api.configured &&
+            !e.paymentSubmitted &&
+            !e.uncertain &&
+            e.status != TxStatus.failed &&
+            e.apiTxId == null &&
+            (!api.hasSession || e.apiStatus == 'rejected')) {
+          try {
+            await api.submitPayment(requestId, e.hash);
+            e = e.copyWith(paymentSubmitted: true);
+          } on ApiException catch (error) {
+            // Another hash is being checked: ours replaces it once it is in a block, so try again.
+            final wait = error.code == 'PAYMENT_ALREADY_SUBMITTED';
+            if (!wait && const {404, 409, 422}.contains(error.status)) {
+              e = e.copyWith(paymentSubmitted: true);
             }
           }
         }

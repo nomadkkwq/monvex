@@ -8,7 +8,8 @@ import { endpoints, type Endpoints } from "@/lib/api/endpoints";
 import type { AppMode, User } from "@/lib/api/types";
 import { createBrowserTokenStore, modeStore } from "@/lib/session";
 
-type AuthState = "loading" | "signed-out" | "signed-in";
+/** "unavailable": a session is stored, but the API could not be reached to restore it. */
+type AuthState = "loading" | "signed-out" | "signed-in" | "unavailable";
 
 interface AppContextValue {
   api: Endpoints;
@@ -19,6 +20,8 @@ interface AppContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName?: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Tries again after "unavailable". */
+  restore: () => void;
   setUser: (user: User) => void;
 }
 
@@ -63,6 +66,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
       tokens: store,
       getMode: modeStore.get,
       onSessionExpired: () => {
+        queryClient.clear(); // the next person to sign in here must not see this account's data
         setUser(null);
         setAuth("signed-out");
       },
@@ -71,27 +75,32 @@ function SessionProvider({ children }: { children: ReactNode }) {
   });
   const api = useMemo(() => endpoints(client), [client]);
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!tokens.getRefresh() || !(await client.refresh())) {
-        if (!cancelled) setAuth("signed-out");
-        return;
-      }
+      let next: AuthState = "signed-out";
       try {
-        const me = await api.me();
-        if (!cancelled) {
+        if (tokens.getRefresh() && (await client.refresh())) {
+          const me = await api.me();
+          if (cancelled) return;
           setUser(me);
-          setAuth("signed-in");
+          next = "signed-in";
         }
       } catch {
-        if (!cancelled) setAuth("signed-out");
+        if (tokens.getRefresh()) next = "unavailable";
       }
+      if (!cancelled) setAuth(next);
     })();
     return () => {
       cancelled = true;
     };
-  }, [api, client, tokens]);
+  }, [api, client, tokens, attempt]);
+
+  const restore = useCallback(() => {
+    setAuth("loading");
+    setAttempt((n) => n + 1);
+  }, []);
 
   const setMode = useCallback(
     (next: AppMode) => {
@@ -135,8 +144,8 @@ function SessionProvider({ children }: { children: ReactNode }) {
   }, [api, queryClient, tokens]);
 
   const value = useMemo<AppContextValue>(
-    () => ({ api, mode, setMode, auth, user, signIn, signUp, signOut, setUser }),
-    [api, mode, setMode, auth, user, signIn, signUp, signOut],
+    () => ({ api, mode, setMode, auth, user, signIn, signUp, signOut, restore, setUser }),
+    [api, mode, setMode, auth, user, signIn, signUp, signOut, restore],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

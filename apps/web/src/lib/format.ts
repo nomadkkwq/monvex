@@ -13,6 +13,11 @@ export function fromBaseUnits(value: string, decimals: number): string {
   return `${negative ? "-" : ""}${whole}${frac ? `.${frac}` : ""}`;
 }
 
+/** Exact sum of base-unit integer strings as a decimal string. */
+export function sumBaseUnits(values: string[], decimals: number): string {
+  return fromBaseUnits(values.reduce((sum, v) => sum + BigInt(v), 0n).toString(), decimals);
+}
+
 /** Validates a user-typed decimal amount against an asset's precision. Returns an error key or null. */
 export function validateAmount(input: string, decimals: number): "empty" | "format" | "precision" | "zero" | null {
   const value = input.trim();
@@ -29,6 +34,8 @@ export function formatCrypto(decimal: string, symbol: string, maxFraction = 8): 
   const [whole = "0", frac = ""] = decimal.split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const shown = frac.slice(0, maxFraction).replace(/0+$/, "");
+  // An amount below the shown precision is small, not zero.
+  if (!shown && /^0*$/.test(whole) && /[1-9]/.test(frac)) return `<0.${"0".repeat(maxFraction - 1)}1 ${symbol}`;
   return `${grouped}${shown ? `.${shown}` : ""} ${symbol}`;
 }
 

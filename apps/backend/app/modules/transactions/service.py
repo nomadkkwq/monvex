@@ -130,7 +130,7 @@ async def create_transaction(
     payment_request: PaymentRequest | None = None
     if body.payment_request_id:
         payment_request = await db.scalar(
-            select(PaymentRequest).where(PaymentRequest.public_id == body.payment_request_id)
+            select(PaymentRequest).where(PaymentRequest.public_id == body.payment_request_id).with_for_update()
         )
         if payment_request is None or payment_request.mode != mode or payment_request.asset_id != asset.id:
             raise ValidationFailed("Payment request does not match this transaction", code="PAYMENT_REQUEST_MISMATCH")
@@ -196,13 +196,18 @@ async def verify_transaction(db: AsyncSession, gateway: ChainGateway, tx: Transa
         return tx
     asset = await db.get(Asset, tx.asset_id)
     assert asset is not None
+    await db.commit()  # gives the connection back to the pool while the node answers
+    try:
+        chain_tx: ChainTx | None = await gateway.client(tx.network_id).get_transaction(tx.tx_hash)
+    except ChainError:
+        log.warning("chain lookup failed", extra={"transaction_id": str(tx.id), "network": tx.network_id})
+        chain_tx = None
+    # Read again under a lock: the poller and "check now" may have asked the node at the same time.
+    await db.refresh(tx, with_for_update=True)
     now = utcnow()
     tx.last_checked_at = now
     tx.check_attempts += 1
-    try:
-        chain_tx = await gateway.client(tx.network_id).get_transaction(tx.tx_hash)
-    except ChainError:
-        log.warning("chain lookup failed", extra={"transaction_id": str(tx.id), "network": tx.network_id})
+    if chain_tx is None or tx.status not in (TxStatus.PENDING, TxStatus.DROPPED):
         await db.commit()
         return tx
 

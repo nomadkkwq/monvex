@@ -74,7 +74,10 @@ class CoinGeckoProvider:
             hit = self._cache.get(key)
             if hit and time.monotonic() - hit[0] < self._ttl:
                 return hit[1]
-            value = await loader()
+            try:
+                value = await loader()
+            except (ValueError, KeyError, TypeError, AttributeError, ArithmeticError) as exc:
+                raise ProviderUnavailable("Market data provider sent an unexpected answer") from exc
             self._cache[key] = (time.monotonic(), value)
             return value
 

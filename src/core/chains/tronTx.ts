@@ -41,8 +41,10 @@ export function decodeProto(buf: Uint8Array): Field[] {
       pos = end;
     } else if (wire === 1) {
       pos += 8;
+      fields.push({ no, wire });
     } else if (wire === 5) {
       pos += 4;
+      fields.push({ no, wire });
     } else {
       throw new ChainError('TX_DECODE');
     }
@@ -50,7 +52,19 @@ export function decodeProto(buf: Uint8Array): Field[] {
   return fields;
 }
 
-const one = (fields: Field[], no: number) => fields.filter((f) => f.no === no);
+const VARINT = 0;
+const BYTES = 2;
+
+// Protobuf readers take the last of a repeated field and skip unknown ones, so a node could show us the right
+// recipient first and the network another one after it. Anything repeated or not expected is refused.
+function strictMessage(buf: Uint8Array, allowed: Record<number, number | undefined>): Map<number, Field> {
+  const out = new Map<number, Field>();
+  for (const f of decodeProto(buf)) {
+    if (allowed[f.no] !== f.wire || out.has(f.no)) throw new ChainError('TX_UNEXPECTED');
+    out.set(f.no, f);
+  }
+  return out;
+}
 
 export const tronToHex = (address: string) => bytesToHex(base58check.decode(address));
 export const tronFromHex = (hex: string) => base58check.encode(hexToBytes(hex));
@@ -72,22 +86,24 @@ export function verifyUnsignedTx(txID: string, rawHex: string, expected: Expecte
   const raw = hexToBytes(rawHex);
   const id = hexToBytes(txID);
   if (!constantTimeEqual(sha256(raw), id)) throw new ChainError('TX_HASH_MISMATCH');
-  const top = decodeProto(raw);
-  const contracts = one(top, 11);
-  if (contracts.length !== 1 || !contracts[0].bytes) throw new ChainError('TX_UNEXPECTED');
-  const expiration = one(top, 8)[0]?.varint;
+  const isCall = expected.kind === 'trc20';
+  // ref_block_bytes, ref_block_num, ref_block_hash, expiration, contract, timestamp; fee_limit only for contract calls.
+  const top = strictMessage(raw, { 1: BYTES, 3: VARINT, 4: BYTES, 8: VARINT, 11: BYTES, 14: VARINT, ...(isCall ? { 18: VARINT } : {}) });
+  const contractBytes = top.get(11)?.bytes;
+  if (!contractBytes) throw new ChainError('TX_UNEXPECTED');
+  const expiration = top.get(8)?.varint;
   if (expiration === undefined || Number(expiration) < now - 60_000 || Number(expiration) > now + TRON.txExpirationMaxMs) {
     throw new ChainError('TX_EXPIRATION');
   }
-  const contract = decodeProto(contracts[0].bytes);
-  const type = Number(one(contract, 1)[0]?.varint ?? -1n);
-  const any = one(contract, 2)[0]?.bytes;
-  if (!any) throw new ChainError('TX_UNEXPECTED');
-  const value = one(decodeProto(any), 2)[0]?.bytes;
+  const contract = strictMessage(contractBytes, { 1: VARINT, 2: BYTES });
+  const type = Number(contract.get(1)?.varint ?? -1n);
+  const anyBytes = contract.get(2)?.bytes;
+  if (!anyBytes) throw new ChainError('TX_UNEXPECTED');
+  const value = strictMessage(anyBytes, { 1: BYTES, 2: BYTES }).get(2)?.bytes;
   if (!value) throw new ChainError('TX_UNEXPECTED');
-  const params = decodeProto(value);
-  const bytesOf = (no: number) => one(params, no)[0]?.bytes ?? new Uint8Array();
-  const intOf = (no: number) => one(params, no)[0]?.varint ?? 0n;
+  const params = strictMessage(value, { 1: BYTES, 2: BYTES, 3: VARINT, ...(isCall ? { 4: BYTES } : {}) });
+  const bytesOf = (no: number) => params.get(no)?.bytes ?? new Uint8Array();
+  const intOf = (no: number) => params.get(no)?.varint ?? 0n;
 
   if (!constantTimeEqual(bytesOf(1), addrBytes(expected.owner))) throw new ChainError('TX_UNEXPECTED');
   if (expected.kind === 'trx') {
@@ -101,7 +117,7 @@ export function verifyUnsignedTx(txID: string, rawHex: string, expected: Expecte
   if (intOf(3) !== 0n) throw new ChainError('TX_UNEXPECTED');
   const data = bytesToHex(bytesOf(4));
   if (data !== TRANSFER_SELECTOR + abiEncodeTransfer(expected.to, expected.amount)) throw new ChainError('TX_UNEXPECTED');
-  const feeLimit = one(top, 18)[0]?.varint ?? 0n;
+  const feeLimit = top.get(18)?.varint ?? 0n;
   if (feeLimit > TRON.feeLimitSun) throw new ChainError('TX_FEE_LIMIT');
 }
 

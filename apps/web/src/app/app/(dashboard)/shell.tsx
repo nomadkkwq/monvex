@@ -24,7 +24,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
 ];
 
 export function DashboardShell({ children }: { children: ReactNode }) {
-  const { auth, user, mode, setMode, api, signOut } = useApp();
+  const { auth, user, mode, setMode, api, signOut, restore } = useApp();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -102,6 +102,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           {auth === "signed-in" ? (
             <div key={pathname} className="enter">
               {children}
+            </div>
+          ) : auth === "unavailable" ? (
+            <div className="alert alert-danger" role="alert">
+              <p>Cannot reach the MONVEX API. You are still signed in.</p>
+              <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 12 }} onClick={restore}>
+                Try again
+              </button>
             </div>
           ) : (
             <SkeletonRows rows={5} height={64} />

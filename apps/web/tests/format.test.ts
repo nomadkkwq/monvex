@@ -39,6 +39,8 @@ describe("display helpers", () => {
   it("formats crypto amounts with grouping", () => {
     expect(formatCrypto("12345.678900", "USDT")).toBe("12,345.6789 USDT");
     expect(formatCrypto("0.123456789123", "ETH", 6)).toBe("0.123456 ETH");
+    expect(formatCrypto("0", "ETH")).toBe("0 ETH");
+    expect(formatCrypto("0.000000000000000123", "ETH")).toBe("<0.00000001 ETH");
   });
 
   it("shortens addresses", () => {

@@ -9,7 +9,7 @@ import { useApp } from "@/components/providers";
 import { CopyButton, EmptyState, ErrorState, PageHeader, Skeleton, SkeletonRows, StatusBadge, errorMessage } from "@/components/ui";
 import type { Asset, ChartRange, Wallet } from "@/lib/api/types";
 import { combineSeries, parseSeries } from "@/lib/chart";
-import { formatCrypto, formatFiat, shortAddress } from "@/lib/format";
+import { formatCrypto, formatFiat, shortAddress, sumBaseUnits } from "@/lib/format";
 
 import styles from "./dashboard.module.css";
 
@@ -47,20 +47,26 @@ export default function OverviewPage() {
   }, [prices.data, assets.data, fiat]);
 
   const holdings = useMemo(() => {
-    const totals = new Map<string, { symbol: string; amount: number; display: string[] }>();
+    const parts = new Map<string, { symbol: string; decimals: number; units: string[] }>();
     for (const q of balances) {
       for (const b of q.data?.balances ?? []) {
-        if (!b.balance_display) continue;
-        const entry = totals.get(b.asset_id) ?? { symbol: b.symbol, amount: 0, display: [] };
-        entry.amount += Number(b.balance_display);
-        totals.set(b.asset_id, entry);
+        if (b.balance === null) continue;
+        const entry = parts.get(b.asset_id) ?? { symbol: b.symbol, decimals: b.decimals, units: [] };
+        entry.units.push(b.balance);
+        parts.set(b.asset_id, entry);
       }
     }
-    return totals;
+    // Coins are added exactly; the number is only for the approximate value in money.
+    return new Map(
+      [...parts].map(([id, p]) => {
+        const exact = sumBaseUnits(p.units, p.decimals);
+        return [id, { symbol: p.symbol, exact, amount: Number(exact) }];
+      }),
+    );
   }, [balances]);
 
   // An address or a coin that did not load is missing from the sum, and the page has to say so.
-  const incomplete = balances.some((q) => q.isError || q.data?.balances.some((b) => b.balance_display === null));
+  const incomplete = wallets.isError || balances.some((q) => q.isError || q.data?.balances.some((b) => b.balance_display === null));
   const total = [...holdings.entries()].reduce((sum, [id, h]) => sum + h.amount * (priceOf.get(id) ?? 0), 0);
   const balancesLoading = balances.some((q) => q.isLoading);
   const networkName = (id: string) => networks.data?.find((n) => n.id === id)?.name ?? id;
@@ -82,11 +88,13 @@ export default function OverviewPage() {
           ) : wallets.isLoading || balancesLoading || prices.isLoading ? (
             <Skeleton width={220} height={44} />
           ) : (
-            <p className={`${styles.total} tabular enter`}>{prices.data ? formatFiat(total, fiat) : "—"}</p>
+            <p className={`${styles.total} tabular enter`}>{prices.data && !(incomplete && holdings.size === 0) ? formatFiat(total, fiat) : "—"}</p>
           )}
           {mode !== "DEMO" && incomplete ? (
             <p className={styles.incomplete} role="status">
-              Some balances could not be loaded, so the total is incomplete.
+              {holdings.size === 0
+                ? "Balances could not be loaded, so the total is unknown."
+                : "Some balances could not be loaded, so the total is incomplete."}
             </p>
           ) : null}
           {prices.data ? (
@@ -122,6 +130,8 @@ export default function OverviewPage() {
           </h2>
           {wallets.isLoading || balancesLoading ? (
             <SkeletonRows rows={3} />
+          ) : holdings.size === 0 && incomplete ? (
+            <EmptyState title="Balances are unavailable right now">Your coins are safe on the blockchain. Try again shortly.</EmptyState>
           ) : holdings.size === 0 ? (
             <EmptyState title="No balances yet">Register an address below or from the MONVEX app.</EmptyState>
           ) : (
@@ -132,7 +142,7 @@ export default function OverviewPage() {
                   <li key={id} className="row">
                     <strong>{(assets.data ?? []).find((a: Asset) => a.id === id)?.name ?? h.symbol}</strong>
                     <span className="tabular" style={{ textAlign: "right" }}>
-                      {formatCrypto(String(h.amount), h.symbol, 6)}
+                      {formatCrypto(h.exact, h.symbol)}
                       <br />
                       <span className="muted">{price !== undefined ? formatFiat(h.amount * price, fiat) : "—"}</span>
                     </span>
@@ -170,7 +180,7 @@ export default function OverviewPage() {
                   {balances[i]?.data ? (
                     <p className="tabular" style={{ fontSize: 14, marginTop: 4 }}>
                       {balances[i].data.balances
-                        .map((b) => (b.balance_display !== null ? formatCrypto(b.balance_display, b.symbol, 6) : `${b.symbol}: unavailable`))
+                        .map((b) => (b.balance_display !== null ? formatCrypto(b.balance_display, b.symbol) : `${b.symbol}: unavailable`))
                         .join(" · ")}
                     </p>
                   ) : null}

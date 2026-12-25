@@ -58,6 +58,17 @@ describe('tron tx verification', () => {
     expect(() => verifyUnsignedTx(bytesToHex(sha256(greedy)), bytesToHex(greedy), { kind: 'trc20', owner: OWNER, contract: TRON.usdtContract, to: OWNER, amount: 10_000_000n }, now)).toThrow('TX_FEE_LIMIT');
   });
 
+  test('rejects repeated and unknown fields: the network uses the last value, not the first', () => {
+    const good = concatBytes(field(1, addr(OWNER)), field(2, addr(TO)), vfield(3, 1_500_000n));
+    const extras = [field(2, addr(OWNER)), vfield(3, 999_000_000n), field(1, addr(TO)), vfield(4, 1n)];
+    for (const extra of extras) {
+      const raw = rawTx(1, 'type.googleapis.com/protocol.TransferContract', concatBytes(good, extra), exp);
+      expect(() => verifyUnsignedTx(bytesToHex(sha256(raw)), bytesToHex(raw), { kind: 'trx', owner: OWNER, to: TO, amount: 1_500_000n }, now)).toThrow('TX_UNEXPECTED');
+    }
+    const memo = concatBytes(rawTx(1, 'type.googleapis.com/protocol.TransferContract', good, exp), field(10, utf8('memo')));
+    expect(() => verifyUnsignedTx(bytesToHex(sha256(memo)), bytesToHex(memo), { kind: 'trx', owner: OWNER, to: TO, amount: 1_500_000n }, now)).toThrow('TX_UNEXPECTED');
+  });
+
   test('rejects expired transactions', () => {
     const raw = rawTx(1, 'x', concatBytes(field(1, addr(OWNER)), field(2, addr(TO)), vfield(3, 1n)), now - 10 * 60_000);
     expect(() => verifyUnsignedTx(bytesToHex(sha256(raw)), bytesToHex(raw), { kind: 'trx', owner: OWNER, to: TO, amount: 1n }, now)).toThrow('TX_EXPIRATION');

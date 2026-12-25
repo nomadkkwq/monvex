@@ -6,8 +6,10 @@ The server never signs and never holds keys. Each client returns facts read from
 
 from __future__ import annotations
 
+import functools
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 ChainTxState = Literal["not_found", "pending", "success", "failed"]
 
@@ -46,6 +48,19 @@ class ChainTx:
 
 class ChainError(Exception):
     """Upstream node / indexer failure. Never interpreted as "transaction failed"."""
+
+
+def upstream_errors[**P, T](fn: Callable[P, Awaitable[T]]) -> Callable[P, Coroutine[Any, Any, T]]:
+    """A node that answers with an HTML page or a changed format is a node failure, not a bug in the request."""
+
+    @functools.wraps(fn)
+    async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+        try:
+            return await fn(*args, **kwargs)
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+            raise ChainError("unexpected answer from the node") from exc
+
+    return wrapper
 
 
 class ChainClient(Protocol):

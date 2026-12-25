@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ApiError, createApiClient, type TokenStore } from "@/lib/api/client";
+import { ApiError, createApiClient, createIdempotencyKeys, type TokenStore } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import type { TokenPair } from "@/lib/api/types";
 
@@ -102,6 +102,30 @@ describe("api client", () => {
     expect(store.getRefresh()).toBeNull();
   });
 
+  it("keeps the session when the API is busy or down", async () => {
+    for (const status of [429, 500, 503]) {
+      const store = memoryStore("expired", "refresh-0");
+      const onSessionExpired = vi.fn();
+      const fetchImpl = vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith("/auth/refresh")
+          ? new Response("<html>busy</html>", { status })
+          : json(401, { error: { code: "TOKEN_EXPIRED", message: "", retryable: false } }),
+      );
+      const api = createApiClient({ tokens: store, getMode: () => "TESTNET", fetchImpl, onSessionExpired });
+      await expect(api.request("/me")).rejects.toMatchObject({ status, code: `HTTP_${status}` });
+      expect(onSessionExpired).not.toHaveBeenCalled();
+      expect(store.getRefresh()).toBe("refresh-0");
+    }
+  });
+
+  it("reports an HTML error page as a retryable API error", async () => {
+    const fetchImpl = vi.fn(async () => new Response("<html>502 Bad Gateway</html>", { status: 502 }));
+    const api = createApiClient({ tokens: memoryStore(null, null), getMode: () => "TESTNET", fetchImpl });
+    const err = await api.request("/assets").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 502, retryable: true });
+  });
+
   it("never sends the bearer token to public endpoints", async () => {
     const fetchImpl = vi.fn(async () => json(200, { public_id: "pr_x" }));
     const api = endpoints(createApiClient({ tokens: memoryStore("secret-token", null), getMode: () => "TESTNET", fetchImpl }));
@@ -109,5 +133,17 @@ describe("api client", () => {
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
     expect(url).toContain("/public/payment-requests/pr_abc%2F..%2Fx");
+  });
+});
+
+describe("idempotency keys", () => {
+  it("repeats the key for the same body and changes it for an edited one", () => {
+    const keys = createIdempotencyKeys();
+    const first = keys.keyFor({ amount: "1" });
+    expect(keys.keyFor({ amount: "1" })).toBe(first);
+    const edited = keys.keyFor({ amount: "2" });
+    expect(edited).not.toBe(first);
+    keys.done();
+    expect(keys.keyFor({ amount: "2" })).not.toBe(edited);
   });
 });

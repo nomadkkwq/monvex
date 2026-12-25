@@ -11,7 +11,14 @@ from typing import Any
 import httpx
 
 from app.domain.addresses import b58check_decode, tron_address_from_evm_bytes
-from app.integrations.blockchain.base import AssetRef, ChainError, ChainTx, Transfer, confirmations
+from app.integrations.blockchain.base import (
+    AssetRef,
+    ChainError,
+    ChainTx,
+    Transfer,
+    confirmations,
+    upstream_errors,
+)
 
 TRC20_TRANSFER_SELECTOR = "a9059cbb"
 
@@ -99,6 +106,7 @@ class TronClient:
             raise ChainError(f"TronGrid {path} returned unexpected payload")
         return data
 
+    @upstream_errors
     async def get_transaction(self, tx_hash: str) -> ChainTx:
         tx = await self._post("/wallet/gettransactionbyid", {"value": tx_hash, "visible": True})
         if not tx.get("txID"):
@@ -110,6 +118,7 @@ class TronClient:
             latest = int(((block.get("block_header") or {}).get("raw_data") or {}).get("number", 0)) or None
         return parse_tron_transaction(tx, info, latest)
 
+    @upstream_errors
     async def get_balance(self, address: str, asset: AssetRef) -> int:
         if asset.kind == "native":
             account = await self._post("/wallet/getaccount", {"address": address, "visible": True})

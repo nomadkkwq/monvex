@@ -49,8 +49,25 @@ def _transition(
     pr.status = new
 
 
+async def _lock(db: AsyncSession, pr: PaymentRequest) -> None:
+    """Re-reads the request and holds its row until commit, so two requests cannot both leave the same status."""
+    await db.refresh(pr, with_for_update=True)
+
+
+async def expire_overdue(db: AsyncSession, pr: PaymentRequest) -> bool:
+    if not _is_overdue(pr):
+        return False
+    await _lock(db, pr)
+    return expire_if_needed(db, pr)
+
+
+def _is_overdue(pr: PaymentRequest) -> bool:
+    return pr.status in (PR.OPEN, PR.PENDING_VERIFICATION) and pr.expires_at <= utcnow() and pr.pending_tx_hash is None
+
+
 def expire_if_needed(db: AsyncSession, pr: PaymentRequest) -> bool:
-    if pr.status in (PR.OPEN, PR.PENDING_VERIFICATION) and pr.expires_at <= utcnow() and pr.pending_tx_hash is None:
+    """The caller holds the row (or has just read it under a lock)."""
+    if _is_overdue(pr):
         _transition(db, pr, PR.EXPIRED, "system")
         return True
     return False
@@ -159,7 +176,7 @@ async def get_owned(db: AsyncSession, user_id: uuid.UUID, pr_id: uuid.UUID) -> P
     pr = await db.scalar(select(PaymentRequest).where(PaymentRequest.id == pr_id, PaymentRequest.user_id == user_id))
     if pr is None:
         raise NotFound("Payment request not found")
-    if expire_if_needed(db, pr):
+    if await expire_overdue(db, pr):
         await db.commit()
     return pr
 
@@ -168,12 +185,13 @@ async def get_public(db: AsyncSession, public_id: str) -> PaymentRequest:
     pr = await db.scalar(select(PaymentRequest).where(PaymentRequest.public_id == public_id))
     if pr is None:
         raise NotFound("Payment request not found")
-    if expire_if_needed(db, pr):
+    if await expire_overdue(db, pr):
         await db.commit()
     return pr
 
 
 async def cancel(db: AsyncSession, pr: PaymentRequest) -> None:
+    await _lock(db, pr)
     if pr.status != PR.OPEN:
         raise Conflict("Only open requests can be cancelled", code="INVALID_STATE")
     _transition(db, pr, PR.CANCELLED, "client")
@@ -242,6 +260,7 @@ async def submit_payment(db: AsyncSession, gateway: ChainGateway, pr: PaymentReq
     from app.modules.transactions.service import normalize_hash
 
     if pr.mode == AppMode.DEMO:
+        await _lock(db, pr)
         if pr.status != PR.OPEN:
             raise Conflict("Payment request is not open", code="INVALID_STATE")
         _transition(db, pr, PR.SIMULATED_PAID, "demo", {"note": "DEMO — no blockchain transaction"})
@@ -253,7 +272,9 @@ async def submit_payment(db: AsyncSession, gateway: ChainGateway, pr: PaymentReq
     asset = await db.get(Asset, pr.asset_id)
     assert asset is not None
     submitted = normalize_hash(asset.network.chain, tx_hash)
+    examined = pr.pending_tx_hash
     client = gateway.client(pr.network_id)
+    await db.commit()  # gives the connection back to the pool while the node answers
     try:
         chain_tx = await client.get_transaction(submitted)
     except ChainError as exc:
@@ -261,15 +282,22 @@ async def submit_payment(db: AsyncSession, gateway: ChainGateway, pr: PaymentReq
     # This endpoint is public. A transaction that cannot pay this request changes nothing …
     if chain_tx.state in ("success", "failed") and await _rejection(db, pr, asset, submitted, chain_tx) is not None:
         return pr
-    if pr.status == PR.PENDING_VERIFICATION and pr.pending_tx_hash and pr.pending_tx_hash != submitted:
+    replaces = pr.status == PR.PENDING_VERIFICATION and examined is not None and examined != submitted
+    if replaces and examined is not None and chain_tx.state != "success":
         # … and one that the network does not confirm cannot push out one that it knows.
-        if chain_tx.state != "success":
-            try:
-                current = await client.get_transaction(pr.pending_tx_hash)
-            except ChainError as exc:
-                raise ProviderUnavailable("Blockchain node unavailable, please try again") from exc
-            if current.state in ("pending", "success"):
-                raise Conflict("Another payment is already being verified", code="PAYMENT_ALREADY_SUBMITTED")
+        try:
+            current = await client.get_transaction(examined)
+        except ChainError as exc:
+            raise ProviderUnavailable("Blockchain node unavailable, please try again") from exc
+        if current.state in ("pending", "success"):
+            raise Conflict("Another payment is already being verified", code="PAYMENT_ALREADY_SUBMITTED")
+    # The chain was read without a lock; make sure nobody changed the request in the meantime.
+    await _lock(db, pr)
+    if pr.status not in (PR.OPEN, PR.PENDING_VERIFICATION):
+        raise Conflict("Payment request is not open", code="INVALID_STATE")
+    if pr.pending_tx_hash not in (examined, submitted):
+        raise Conflict("Another payment is already being verified", code="PAYMENT_ALREADY_SUBMITTED")
+    if replaces and pr.pending_tx_hash != submitted:
         db.add(
             PaymentRequestEvent(
                 payment_request_id=pr.id,
@@ -290,6 +318,7 @@ async def settle_from_transaction(
     db: AsyncSession, gateway: ChainGateway, pr: PaymentRequest, tx_hash: str
 ) -> PaymentRequest:
     """A linked wallet transaction was confirmed on chain: it takes precedence over any hash someone else submitted."""
+    await _lock(db, pr)
     if pr.status not in (PR.OPEN, PR.PENDING_VERIFICATION):
         return pr
     attach_pending_tx(db, pr, tx_hash, "chain_verifier")
@@ -304,10 +333,14 @@ async def verify_payment_request(db: AsyncSession, gateway: ChainGateway, pr: Pa
     asset = await db.get(Asset, pr.asset_id)
     assert asset is not None
     tx_hash = pr.pending_tx_hash
+    await db.commit()
     try:
         chain_tx = await gateway.client(pr.network_id).get_transaction(tx_hash)
     except ChainError:
         return pr
+    await _lock(db, pr)
+    if pr.status != PR.PENDING_VERIFICATION or pr.pending_tx_hash != tx_hash:
+        return pr  # settled, reopened or replaced while the node was answering
     if chain_tx.state == "pending":
         return pr
     if chain_tx.state == "not_found":
@@ -341,7 +374,7 @@ async def verify_payment_request(db: AsyncSession, gateway: ChainGateway, pr: Pa
     except IntegrityError:
         # Another request was settled with this transaction a moment ago; the database allows only one.
         await db.rollback()
-        await db.refresh(pr)
+        await _lock(db, pr)
         if pr.status == PR.PENDING_VERIFICATION:
             _reopen(db, pr, "transaction_already_used")
             await db.commit()

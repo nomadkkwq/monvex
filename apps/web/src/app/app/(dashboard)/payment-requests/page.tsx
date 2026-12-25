@@ -7,7 +7,7 @@ import { useApp } from "@/components/providers";
 import { ConfirmButton } from "@/components/confirm-button";
 import { QrCode } from "@/components/qr-code";
 import { CopyButton, EmptyState, ErrorState, PageHeader, SkeletonRows, StatusBadge, errorMessage } from "@/components/ui";
-import { newIdempotencyKey } from "@/lib/api/client";
+import { createIdempotencyKeys } from "@/lib/api/client";
 import type { PaymentRequest } from "@/lib/api/types";
 import { formatCrypto, formatDateTime, timeUntil, validateAmount } from "@/lib/format";
 import { payUrl } from "@/lib/links";
@@ -89,8 +89,7 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
   const [memo, setMemo] = useState("");
   const [expiry, setExpiry] = useState(3600);
   const [touched, setTouched] = useState(false);
-  // One key per filled-in form: a double click or a retry after a timeout cannot create two requests.
-  const [idemKey, setIdemKey] = useState(newIdempotencyKey);
+  const [idempotency] = useState(() => createIdempotencyKeys());
 
   const asset = usable.find((a) => a.id === assetId) ?? usable[0];
   const ownAddresses = (wallets.data ?? []).flatMap((w) => w.addresses).filter((a) => a.network_id === asset?.network_id);
@@ -98,23 +97,22 @@ function CreateRequestForm({ onCreated }: { onCreated: (pr: PaymentRequest) => v
   const receiveTo = address.trim() || ownAddresses[0]?.address || "";
 
   const create = useMutation({
-    mutationFn: () =>
-      api.createPaymentRequest(
-        {
-          asset_id: asset?.id ?? "",
-          amount: amount.trim(),
-          receive_address: receiveTo,
-          memo: memo.trim() || null,
-          expires_in_seconds: expiry,
-        },
-        idemKey,
-      ),
+    mutationFn: () => {
+      const body = {
+        asset_id: asset?.id ?? "",
+        amount: amount.trim(),
+        receive_address: receiveTo,
+        memo: memo.trim() || null,
+        expires_in_seconds: expiry,
+      };
+      return api.createPaymentRequest(body, idempotency.keyFor({ mode, ...body }));
+    },
     onSuccess: async (pr) => {
       onCreated(pr);
       setAmount("");
       setMemo("");
       setTouched(false);
-      setIdemKey(newIdempotencyKey());
+      idempotency.done();
       await queryClient.invalidateQueries({ queryKey: ["requests", mode] });
     },
   });

@@ -142,6 +142,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   bool _feeFailed = false;
   Timer? _debounce;
   int _feeSeq = 0;
+
+  /// Recipient and amount that [_fee] was calculated for.
+  (String, String)? _feeFor;
+  (String, String) get _feeInput => (_to.text.trim(), _amount.text);
   _Phase _phase = const _Form();
 
   @override
@@ -216,6 +220,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         ?.forChain(a?.chain ?? Chain.eth);
     if (a == null || from == null) return;
     final seq = ++_feeSeq;
+    final input = _feeInput;
     setState(() {
       _feeLoading = true;
       _feeFailed = false;
@@ -225,7 +230,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           .read(walletBackendProvider)
           .estimateFee(a.id, from, _validTo, _validAmount ?? BigInt.zero);
       if (!mounted || seq != _feeSeq) return;
-      setState(() => _fee = fee);
+      setState(() {
+        _fee = fee;
+        _feeFor = input;
+      });
     } catch (_) {
       if (!mounted || seq != _feeSeq) return;
       setState(() {
@@ -560,6 +568,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         _validTo != null &&
         amount != null &&
         _fee != null &&
+        _feeFor == _feeInput &&
         addressError == null &&
         amountError == null;
     if (!assetsForMode(mode).any((x) => x.id == a.id)) {

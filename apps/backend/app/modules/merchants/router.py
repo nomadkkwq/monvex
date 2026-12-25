@@ -8,8 +8,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.deps import DbDep, IdempotencyKeyDep, ModeDep, SettingsDep, UserDep
 from app.core.errors import Conflict, NotFound, Unauthorized
@@ -34,6 +35,13 @@ class MerchantIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     website: HttpUrl | None = None
     support_email: EmailStr | None = None
+
+    @field_validator("website")
+    @classmethod
+    def _fits(cls, value: HttpUrl | None) -> HttpUrl | None:
+        if value is not None and len(str(value)) > 200:  # measured after encoding, as it is stored
+            raise ValueError("website address must be at most 200 characters")
+        return value
 
 
 class MerchantOut(BaseModel):
@@ -99,7 +107,11 @@ async def create_merchant(body: MerchantIn, user: UserDep, request: Request, db:
         support_email=str(body.support_email) if body.support_email else None,
     )
     db.add(merchant)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:  # a parallel request created it first
+        await db.rollback()
+        raise Conflict("Merchant profile already exists", code="MERCHANT_EXISTS") from exc
     audit(db, "merchant.created", request=request, actor_id=user.id, target_type="merchant", target_id=merchant.id)
     await db.commit()
     return _out(merchant)
@@ -136,6 +148,7 @@ async def list_keys(user: UserDep, db: DbDep) -> list[ApiKeyOut]:
 @router.post("/me/api-keys", response_model=ApiKeyCreated, status_code=status.HTTP_201_CREATED)
 async def create_key(body: ApiKeyIn, user: UserDep, request: Request, db: DbDep) -> ApiKeyCreated:
     merchant = await _my_merchant(db, user.id)
+    await db.execute(select(Merchant.id).where(Merchant.id == merchant.id).with_for_update(key_share=True))
     active = await db.scalar(
         select(func.count())
         .select_from(MerchantApiKey)

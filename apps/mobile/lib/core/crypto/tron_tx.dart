@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:blockchain_utils/blockchain_utils.dart';
@@ -58,8 +59,10 @@ List<_Field> _decodeProto(Uint8List buf) {
         pos = end;
       case 1:
         pos += 8;
+        fields.add(_Field(no, wire));
       case 5:
         pos += 4;
+        fields.add(_Field(no, wire));
       default:
         throw const ChainException('TX_DECODE');
     }
@@ -68,9 +71,24 @@ List<_Field> _decodeProto(Uint8List buf) {
   return fields;
 }
 
-Iterable<_Field> _all(List<_Field> fields, int no) =>
-    fields.where((f) => f.no == no);
-_Field? _first(List<_Field> fields, int no) => _all(fields, no).firstOrNull;
+/// Fields of a message by number. [allowed] maps each expected field to its wire type.
+///
+/// Protobuf readers take the *last* of a repeated field and skip unknown ones, so a node could show
+/// us the right recipient first and the network another one after it. Anything repeated or not
+/// expected is refused instead.
+Map<int, _Field> _strictMessage(Uint8List buf, Map<int, int> allowed) {
+  final out = <int, _Field>{};
+  for (final f in _decodeProto(buf)) {
+    if (allowed[f.no] != f.wire || out.containsKey(f.no)) {
+      throw ChainException('TX_UNEXPECTED', 'field ${f.no}');
+    }
+    out[f.no] = f;
+  }
+  return out;
+}
+
+const _varintWire = 0;
+const _bytesWire = 2;
 
 Uint8List tronAddressBytes(String address) =>
     Uint8List.fromList(Base58Decoder.decodeWithChecksum(address));
@@ -125,29 +143,46 @@ void verifyUnsignedTronTx(
     throw const ChainException('TX_HASH_MISMATCH');
   }
 
-  final top = _decodeProto(raw);
-  final contracts = _all(top, 11).toList();
-  if (contracts.length != 1 || contracts.first.bytes == null) {
-    throw const ChainException('TX_UNEXPECTED');
-  }
+  final isCall = expected is Trc20TransferExpected;
+  // No memo (10), extra signers (9) or scripts (12); a fee limit only belongs to contract calls.
+  final top = _strictMessage(raw, {
+    1: _bytesWire, // ref_block_bytes
+    3: _varintWire, // ref_block_num
+    4: _bytesWire, // ref_block_hash
+    8: _varintWire, // expiration
+    11: _bytesWire, // contract
+    14: _varintWire, // timestamp
+    if (isCall) 18: _varintWire, // fee_limit
+  });
+  final contractBytes = top[11]?.bytes;
+  if (contractBytes == null) throw const ChainException('TX_UNEXPECTED');
 
   final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
-  final expiration = _first(top, 8)?.varint;
+  final expiration = top[8]?.varint;
   if (expiration == null ||
       expiration.toInt() < nowMs - 60000 ||
       expiration.toInt() > nowMs + TronConfig.txExpirationMax.inMilliseconds) {
     throw const ChainException('TX_EXPIRATION');
   }
 
-  final contract = _decodeProto(contracts.first.bytes!);
-  final type = _first(contract, 1)?.varint?.toInt() ?? -1;
-  final any = _first(contract, 2)?.bytes;
-  if (any == null) throw const ChainException('TX_UNEXPECTED');
-  final value = _first(_decodeProto(any), 2)?.bytes;
+  final contract = _strictMessage(contractBytes, const {
+    1: _varintWire, // type
+    2: _bytesWire, // parameter
+  });
+  final type = contract[1]?.varint?.toInt() ?? -1;
+  final anyBytes = contract[2]?.bytes;
+  if (anyBytes == null) throw const ChainException('TX_UNEXPECTED');
+  final any = _strictMessage(anyBytes, const {1: _bytesWire, 2: _bytesWire});
+  final value = any[2]?.bytes;
   if (value == null) throw const ChainException('TX_UNEXPECTED');
-  final params = _decodeProto(value);
-  Uint8List bytesOf(int no) => _first(params, no)?.bytes ?? Uint8List(0);
-  BigInt intOf(int no) => _first(params, no)?.varint ?? BigInt.zero;
+  final params = _strictMessage(value, {
+    1: _bytesWire, // owner
+    2: _bytesWire, // recipient, or the called contract
+    3: _varintWire, // amount, or call_value
+    if (isCall) 4: _bytesWire, // data
+  });
+  Uint8List bytesOf(int no) => params[no]?.bytes ?? Uint8List(0);
+  BigInt intOf(int no) => params[no]?.varint ?? BigInt.zero;
 
   if (!constantTimeEquals(bytesOf(1), tronAddressBytes(expected.owner))) {
     throw const ChainException('TX_UNEXPECTED', 'owner');
@@ -175,10 +210,16 @@ void verifyUnsignedTronTx(
               abiEncodeTransfer(expected.to, expected.amount)) {
         throw const ChainException('TX_UNEXPECTED', 'data');
       }
-      final feeLimit = _first(top, 18)?.varint ?? BigInt.zero;
+      final feeLimit = top[18]?.varint ?? BigInt.zero;
       if (feeLimit > TronConfig.feeLimitSun) {
         throw const ChainException('TX_FEE_LIMIT');
       }
+  }
+  final url = utf8.decode(any[1]?.bytes ?? const [], allowMalformed: true);
+  if (!url.endsWith(
+    isCall ? '/protocol.TriggerSmartContract' : '/protocol.TransferContract',
+  )) {
+    throw const ChainException('TX_UNEXPECTED', 'type url');
   }
 }
 

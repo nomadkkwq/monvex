@@ -23,6 +23,7 @@ class FakeChain implements WalletBackend {
   TxStatus next = TxStatus.pending;
   bool known = false;
   Completer<void>? gate;
+  Completer<void>? feeGate;
   Object? sendError;
   int sends = 0;
   int statusCalls = 0;
@@ -40,7 +41,11 @@ class FakeChain implements WalletBackend {
     String from,
     String? to,
     BigInt amount,
-  ) async => FeeEstimate(fee: BigInt.from(1000), feeAsset: AssetId.trxNile);
+  ) async {
+    await feeGate?.future;
+    return FeeEstimate(fee: BigInt.from(1000), feeAsset: AssetId.trxNile);
+  }
+
   @override
   Future<String> send({
     required AssetId id,
@@ -195,6 +200,35 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, l.confirmConfirm));
     await settle(tester);
     expect(chain.sends, 1, reason: 'needs the explicit tick');
+    await h.dispose(tester);
+  });
+
+  testWidgets('the fee must belong to the amount that is about to be sent', (
+    tester,
+  ) async {
+    final chain = FakeChain();
+    final h = Harness(mode: 'TESTNET', backend: chain);
+    await tester.runAsync(() => h.vault.create(mnemonic: phrase, pin: pin));
+    await h.pump(tester);
+    await enterPin(tester, pin);
+    await settle(tester);
+    h.go(tester, '/send?asset=trx-nile&to=$otherTron&amount=5');
+    await settle(tester, rounds: 12);
+    bool enabled() =>
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, l.commonContinue),
+            )
+            .onPressed !=
+        null;
+    expect(enabled(), isTrue);
+    chain.feeGate = Completer();
+    await tester.enterText(find.widgetWithText(TextField, '5'), '6');
+    await tester.pump();
+    expect(enabled(), isFalse, reason: 'the fee was estimated for 5');
+    chain.feeGate!.complete();
+    await settle(tester, rounds: 12);
+    expect(enabled(), isTrue);
     await h.dispose(tester);
   });
 

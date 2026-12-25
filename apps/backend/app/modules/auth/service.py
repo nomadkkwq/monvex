@@ -190,6 +190,8 @@ async def revoke_session(
     if session.revoked_at is None:
         session.revoked_at = utcnow()
         session.revoke_reason = reason
+        if session.device is not None:
+            session.device.push_token = None  # a signed-out phone must not receive this account's notifications
     audit(
         db,
         "auth.session_revoked",

@@ -54,6 +54,25 @@ An internal code review of the repository, done on 2026-12-22 by reading the cod
 
 Tests for these findings are in `apps/backend/tests/test_hardening.py`, `apps/mobile/test/vault_test.dart`, `send_safety_test.dart`, `eth_client_test.dart` and `state_test.dart`.
 
+## Found in the technical audit, 2026-12-25
+
+T1–T7 have tests that fail on the old code. T9 and T10 were checked by running them; T8 was found and fixed by reading the code.
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| T1 | High | The check of a TRON transaction built by a node read only the first of repeated fields, while the network uses the last. A dishonest node could show one recipient or amount and have another signed. Both apps were affected | Fixed: repeated and unknown fields are refused on every level |
+| T2 | Medium | Parallel requests: one swap quote ran six times (DEMO only), a request could be both paid and cancelled, and the limits on wallets and API keys could be passed | Fixed with row locks |
+| T3 | Medium | 45 of 142 malformed requests ended in an internal error (zero bytes, deep JSON, odd cursors, signatures) | Fixed: all are answered as client errors |
+| T4 | Medium | The guard against recovery phrases and keys did not look into `DELETE` bodies and bodies without a content type. They were refused by validation only | Fixed |
+| T5 | Medium | One record that could not be processed stopped the transaction poller for good | Fixed: records are processed one by one |
+| T6 | Medium | The general rate limit was a setting that nothing used | Fixed: applied to everything except the health checks |
+| T7 | Low | The push token stayed after sign-out and account deletion | Fixed |
+| T8 | Low | After an expired session the browser kept the data of the previous user in memory | Fixed |
+| T9 | Low | `%` in the admin search matched every user | Fixed |
+| T10 | Low | The test suite deletes all tables of the database it is given, without asking which one it is | Fixed: the name must contain `test` |
+
+Tests: `apps/backend/tests/test_robustness.py`, `apps/mobile/test/tron_tx_test.dart`, `account_link_test.dart`, `apps/web/tests/session.test.tsx`, `__tests__/tron.test.ts`.
+
 ## Checked and found sound
 
 - Recovery phrases and private keys are created, stored and used only on the phone. The API rejects any request that contains such a field, before a handler runs.
@@ -73,8 +92,8 @@ Tests for these findings are in `apps/backend/tests/test_hardening.py`, `apps/mo
 | Mobile | OSV database, 99 Dart packages | 0 vulnerabilities (2026-12-23) |
 | Files in the repository | detect-secrets | 70 finds, all test values, public contract addresses, interface texts or local passwords (2026-12-25) |
 | Git history | search for known key formats and `.env` files | Nothing found (2026-12-23) |
-| Legacy Expo app | npm audit, runtime packages | 19 (14 high, 5 moderate) |
+| Legacy Expo app | npm audit, runtime packages | 9 (4 high, 5 moderate) on 2026-12-25 |
 
-CI repeats these scans on every change and once a week (`.github/workflows/ci.yml`, job `scan`). It has not run on GitHub yet.
+CI repeats these scans on every change and once a week (`.github/workflows/ci.yml`, job `scan`). The run for `ce8af5c` passed on GitHub.
 
-The legacy findings come from two places: Expo's build tools (`xcode`, `plist`, `minimatch`, `css-what`), and `ws` inside `ethers`. The app talks to nodes over HTTP and opens no WebSocket. The fixes need a major Expo upgrade, which is not worth it for an app that is being replaced. Do not publish the legacy app.
+The legacy findings come from two places: Expo's build tools (`minimatch`, `css-what`, `domutils`), and `ws` inside `ethers`. The app talks to nodes over HTTP and opens no WebSocket. The fixes need a major Expo upgrade, which is not worth it for an app that is being replaced. Do not publish the legacy app.

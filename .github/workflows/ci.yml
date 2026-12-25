@@ -1,5 +1,4 @@
 # Runs the same checks that were run locally during the migration.
-# Not yet executed on GitHub Actions: review the first run before relying on it.
 name: CI
 
 on:

@@ -4,9 +4,11 @@
 
 | Часть | Папка | Стек | Проверки |
 | --- | --- | --- | --- |
-| Мобильное приложение | [`apps/mobile`](apps/mobile) | Flutter 3.50, Riverpod, go_router, Dio, flutter_secure_storage, local_auth | `flutter analyze` чисто, `flutter test` 91/91; сборки Android/iOS здесь не запускались |
-| API | [`apps/backend`](apps/backend) | FastAPI, Pydantic, SQLAlchemy 2, Alembic, PostgreSQL | pytest 110/110, ruff, mypy strict |
-| Сайт и веб-кабинет | [`apps/web`](apps/web) | Next.js 16 (статический экспорт) на том же API | tsc, ESLint, vitest 50/50, сборка |
+| Мобильное приложение | [`apps/mobile`](apps/mobile) | Flutter 3.50, Riverpod, go_router, Dio, flutter_secure_storage, local_auth | `flutter analyze` чисто, `flutter test` 125/125; сборки Android/iOS здесь не запускались |
+| API | [`apps/backend`](apps/backend) | FastAPI, Pydantic, SQLAlchemy 2, Alembic, PostgreSQL | pytest 151/151 (PostgreSQL), ruff, mypy strict |
+| Сайт и веб-кабинет | [`apps/web`](apps/web) | Next.js 16 (статический экспорт) на том же API | tsc, ESLint, vitest 65/65, сборка |
+
+**Последняя проверка всего проекта: [`MONVEX_TECHNICAL_AUDIT.md`](MONVEX_TECHNICAL_AUDIT.md).**
 
 Документы новой платформы (на английском):
 - [`docs/MIGRATION_STATUS.md`](docs/MIGRATION_STATUS.md) — что сделано, что проверено, что не сделано, следующие шаги;
@@ -14,6 +16,7 @@
 - [`docs/SECURITY.md`](docs/SECURITY.md) — модель безопасности и честный список ограничений;
 - [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md), [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md), [`docs/PERFORMANCE_AUDIT.md`](docs/PERFORMANCE_AUDIT.md) — что нашли при внутренней проверке, что исправлено, замеры до и после;
 - [`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md) — чего не хватает для реального запуска;
+- [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — что подключено и как подключить партнёров;
 - [`docs/api/README.md`](docs/api/README.md) и [`docs/api/openapi.json`](docs/api/openapi.json) — API;
 - [`docs/NEW_ARCHITECTURE.md`](docs/NEW_ARCHITECTURE.md), [`docs/PROJECT_AUDIT.md`](docs/PROJECT_AUDIT.md), [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 

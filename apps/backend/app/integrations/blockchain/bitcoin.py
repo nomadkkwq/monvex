@@ -9,7 +9,14 @@ from typing import Any
 
 import httpx
 
-from app.integrations.blockchain.base import AssetRef, ChainError, ChainTx, Transfer, confirmations
+from app.integrations.blockchain.base import (
+    AssetRef,
+    ChainError,
+    ChainTx,
+    Transfer,
+    confirmations,
+    upstream_errors,
+)
 
 
 def parse_esplora_transaction(tx: dict[str, Any], tip_height: int | None) -> ChainTx:
@@ -62,6 +69,7 @@ class EsploraClient:
                 last = exc
         raise ChainError(f"Esplora {path} failed") from last
 
+    @upstream_errors
     async def get_transaction(self, tx_hash: str) -> ChainTx:
         res = await self._get(f"/tx/{tx_hash}")
         if res is None:
@@ -73,6 +81,7 @@ class EsploraClient:
             tip = int(tip_res.text) if tip_res is not None else None
         return parse_esplora_transaction(tx, tip)
 
+    @upstream_errors
     async def get_balance(self, address: str, asset: AssetRef) -> int:
         res = await self._get(f"/address/{address}")
         if res is None:

@@ -14,6 +14,11 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+# The suite drops every table of its database, so it must never be pointed at a real one.
+_test_url = os.environ.get("MONVEX_TEST_DATABASE_URL", "")
+if _test_url and "test" not in _test_url.split("?")[0].rsplit("/", 1)[-1]:
+    raise RuntimeError("MONVEX_TEST_DATABASE_URL must name a database with 'test' in its name: its tables are dropped")
+
 _tmp = Path(tempfile.mkdtemp(prefix="monvex-tests-"))
 os.environ["MONVEX_ENV"] = "test"
 os.environ["MONVEX_DATABASE_URL"] = (

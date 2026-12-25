@@ -43,15 +43,24 @@ final now = DateTime.utc(2026, 12, 18, 12);
   int contracts = 1,
   DateTime? expiration,
   BigInt? feeLimit,
+  List<int> extraContract = const [],
+  List<int> extraRaw = const [],
+  String? url,
 }) {
-  final typeUrl = type == 1
+  final typeUrl = url != null
+      ? 'type.googleapis.com/protocol.$url'
+      : type == 1
       ? 'type.googleapis.com/protocol.TransferContract'
       : 'type.googleapis.com/protocol.TriggerSmartContract';
   final any = [
     ..._bytesField(1, utf8.encode(typeUrl)),
     ..._bytesField(2, params),
   ];
-  final contract = [..._intField(1, BigInt.from(type)), ..._bytesField(2, any)];
+  final contract = [
+    ..._intField(1, BigInt.from(type)),
+    ..._bytesField(2, any),
+    ...extraContract,
+  ];
   final exp = (expiration ?? now.add(const Duration(minutes: 1)))
       .millisecondsSinceEpoch;
   final raw = <int>[
@@ -61,6 +70,7 @@ final now = DateTime.utc(2026, 12, 18, 12);
     for (var i = 0; i < contracts; i++) ..._bytesField(11, contract),
     ..._intField(14, BigInt.from(now.millisecondsSinceEpoch)),
     if (feeLimit != null) ..._intField(18, feeLimit),
+    ...extraRaw,
   ];
   return (
     txId: bytesToHex(QuickCrypto.sha256Hash(raw)),
@@ -189,6 +199,83 @@ void main() {
       );
     },
   );
+
+  test(
+    'rejects repeated fields: the network uses the last value, not the first',
+    () {
+      for (final extra in [
+        _bytesField(1, tronAddressBytes(other)),
+        _bytesField(2, tronAddressBytes(other)),
+        _intField(3, BigInt.from(999000000)),
+      ]) {
+        final tx = build(type: 1, params: [...trxParams(), ...extra]);
+        expect(
+          () => verifyUnsignedTronTx(tx.txId, tx.rawHex, trx, now: now),
+          throwsCode('TX_UNEXPECTED'),
+        );
+      }
+      final call = build(
+        type: 31,
+        params: [
+          ...trc20Params(),
+          ..._bytesField(
+            4,
+            hexToBytes(
+              trc20TransferSelector +
+                  abiEncodeTransfer(recipient, BigInt.from(2500000)),
+            ),
+          ),
+        ],
+        feeLimit: BigInt.one,
+      );
+      expect(
+        () => verifyUnsignedTronTx(call.txId, call.rawHex, usdt, now: now),
+        throwsCode('TX_UNEXPECTED'),
+      );
+    },
+  );
+
+  test('rejects anything the user was not shown', () {
+    final trxCases = [
+      // A memo costs an extra fee, and a permission changes who signs.
+      build(
+        type: 1,
+        params: trxParams(),
+        extraRaw: _bytesField(10, utf8.encode('memo')),
+      ),
+      build(
+        type: 1,
+        params: trxParams(),
+        extraContract: _intField(5, BigInt.two),
+      ),
+      build(type: 1, params: trxParams(), extraRaw: _intField(18, BigInt.two)),
+      build(type: 1, params: trxParams(), url: 'TransferAssetContract'),
+      build(
+        type: 1,
+        params: [...trxParams(), 0x25, 0, 0, 0, 0], // field 4, fixed32
+      ),
+    ];
+    for (final tx in trxCases) {
+      expect(
+        () => verifyUnsignedTronTx(tx.txId, tx.rawHex, trx, now: now),
+        throwsCode('TX_UNEXPECTED'),
+      );
+    }
+    // A TRC-10 token sent along with the USDT call.
+    final token = build(
+      type: 31,
+      params: [
+        ...trc20Params(),
+        ..._intField(5, BigInt.from(1000)),
+        ..._intField(6, BigInt.from(1000001)),
+      ],
+      feeLimit: BigInt.one,
+    );
+    expect(
+      () => verifyUnsignedTronTx(token.txId, token.rawHex, usdt, now: now),
+      throwsCode('TX_UNEXPECTED'),
+    );
+  });
 
   test('accepts the exact TRC-20 transfer within the fee limit', () {
     final tx = build(

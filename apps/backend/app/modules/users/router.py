@@ -6,14 +6,14 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from sqlalchemy import select, update
 
 from app.core.deps import DbDep, UserDep
 from app.core.errors import Unauthorized, ValidationFailed
 from app.core.rate_limit import rate_limit
 from app.core.security import hash_password_async, verify_password_async
-from app.db.models import AuditEvent, UserStatus
+from app.db.models import AuditEvent, Device, UserStatus
 from app.db.types import utcnow
 from app.domain.catalog import SUPPORTED_FIATS
 from app.modules.audit.service import audit
@@ -34,6 +34,13 @@ class ProfilePatch(BaseModel):
     display_name: str | None = Field(default=None, max_length=80)
     locale: Locale | None = None
     fiat_currency: Fiat | None = None
+
+    @field_validator("locale", "fiat_currency")
+    @classmethod
+    def _not_null(cls, value: str | None) -> str:
+        if value is None:  # leaving the field out keeps the current value; null would clear a required column
+            raise ValueError("must not be null")
+        return value
 
 
 class PasswordChange(BaseModel):
@@ -110,12 +117,15 @@ async def delete_me(body: AccountDeletion, user: UserDep, request: Request, db: 
     """Deletes the MONVEX account (soft delete + e-mail anonymisation). Wallets on devices are not affected:
     the recovery phrase never left the device."""
     if not await verify_password_async(body.password, user.user.password_hash):
+        audit(db, "auth.account_deletion", request=request, actor_id=user.id, outcome="failure")
+        await db.commit()
         raise Unauthorized("Password is incorrect", code="INVALID_CREDENTIALS")
     user.user.status = UserStatus.DELETED
     user.user.deleted_at = utcnow()
     user.user.email = f"deleted+{user.id.hex}@invalid.monvex"
     user.user.display_name = None
     await revoke_all_sessions(db, user.id, "account_deleted")
+    await db.execute(update(Device).where(Device.user_id == user.id).values(push_token=None))
     audit(db, "account.deleted", request=request, actor_id=user.id, target_type="user", target_id=user.id)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

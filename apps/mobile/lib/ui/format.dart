@@ -5,8 +5,13 @@ import '../config/constants.dart';
 import '../core/crypto/amount.dart';
 
 /// Crypto amounts are formatted from base units with exact decimal math.
-String formatAmount(BigInt amount, int decimals, {int maxFraction = 6}) =>
-    fromBaseUnits(amount, decimals, maxFraction: maxFraction);
+String formatAmount(BigInt amount, int decimals, {int maxFraction = 6}) {
+  final shown = fromBaseUnits(amount, decimals, maxFraction: maxFraction);
+  // An amount below the shown precision is small, not zero.
+  return shown == '0' && amount > BigInt.zero
+      ? '<0.${'0' * (maxFraction - 1)}1'
+      : shown;
+}
 
 String formatCrypto(BigInt amount, AssetInfo asset, {int maxFraction = 6}) =>
     '${formatAmount(amount, asset.decimals, maxFraction: maxFraction)} ${asset.symbol}';

@@ -181,10 +181,18 @@ class ApiClient {
     onSignedOut?.call();
   }
 
-  /// Restores a session from the stored refresh token. Returns the user or null.
+  /// Restores a session from the stored refresh token. Null means signed out; an unreachable API
+  /// throws, because the session is still there and can be restored later.
   Future<ApiUser?> restore() async {
     if (!configured || await store.read(_kRefresh) == null) return null;
-    if (!await _refresh()) return null;
+    if (!await _refresh()) {
+      if (await store.read(_kRefresh) == null) return null;
+      throw const ApiException(
+        code: 'NETWORK_ERROR',
+        message: 'No connection to the MONVEX API',
+        retryable: true,
+      );
+    }
     return me();
   }
 
@@ -347,4 +355,12 @@ class ApiClient {
       ApiPublicPaymentRequest.fromJson(
         await request('GET', '/public/payment-requests/$publicId'),
       );
+
+  /// Tells the recipient's request which transaction paid it. Works without an account; the server
+  /// checks the hash on the blockchain.
+  Future<void> submitPayment(String publicId, String txHash) => request(
+    'POST',
+    '/public/payment-requests/$publicId/payments',
+    body: {'tx_hash': txHash},
+  );
 }

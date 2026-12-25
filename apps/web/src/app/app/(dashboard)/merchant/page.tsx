@@ -188,7 +188,11 @@ function ApiKeys() {
           Create key
         </button>
       </form>
-      {create.isError ? <p className="field-error">{errorMessage(create.error)}</p> : null}
+      {create.isError || revoke.isError ? (
+        <p className="field-error" role="alert">
+          {errorMessage(create.error ?? revoke.error)}
+        </p>
+      ) : null}
     </section>
   );
 }

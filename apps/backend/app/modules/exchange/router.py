@@ -129,9 +129,9 @@ async def execute_quote(
 
     async def handler() -> tuple[int, QuoteOut]:
         quote = await db.scalar(
-            select(ExchangeQuote).where(
-                ExchangeQuote.id == quote_id, ExchangeQuote.user_id == user.id, ExchangeQuote.mode == mode.value
-            )
+            select(ExchangeQuote)
+            .where(ExchangeQuote.id == quote_id, ExchangeQuote.user_id == user.id, ExchangeQuote.mode == mode.value)
+            .with_for_update()  # parallel requests with different keys must not execute one quote twice
         )
         if quote is None:
             raise NotFound("Quote not found")

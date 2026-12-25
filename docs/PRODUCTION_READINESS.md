@@ -53,7 +53,8 @@ So a release build made today is a testnet build. That is intended: turning PROD
 - An incident plan: who is called, how to switch payments off, how to replace secrets, how to tell users.
 - Backups that have been restored at least once.
 - An address for vulnerability reports.
-- The first run of CI on GitHub. The workflow has never run there.
+- Turn on the transaction poller (`MONVEX_TX_POLLER_ENABLED`), in one separate process. It is off by default, and without it a payment is checked only when somebody opens it.
+- PostgreSQL that asks for a password (`scram-sha-256`) and does not listen on every network interface.
 
 ## If MONVEX ever holds user funds
 

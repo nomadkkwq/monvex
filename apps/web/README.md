@@ -30,13 +30,13 @@ The API must allow the web origin in `MONVEX_CORS_ORIGINS`.
 
 ## Checks
 
-These were run on 2026-12-23:
+These were run on 2026-12-25:
 
 | Command | Result |
 |---|---|
 | `npm run typecheck` | `tsc --noEmit`: clean |
 | `npm run lint` | ESLint (`eslint-config-next` core-web-vitals + TypeScript): clean |
-| `npm test` | Vitest, 57 tests: formatting, chart data, amount validation, API client (error envelope, single-flight token refresh, idempotency headers, public endpoints sending no token), components, and an API contract test against `docs/api/openapi.json` |
+| `npm test` | Vitest, 65 tests: formatting, chart data, amount validation, API client (error envelope, single-flight token refresh, idempotency headers, public endpoints sending no token), components, and an API contract test against `docs/api/openapi.json` |
 | `npm run build` | 18 static routes, then the security policy is written into every page |
 
 Lighthouse results and the measurement method are in [`docs/PERFORMANCE.md`](../../docs/PERFORMANCE.md).

@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
@@ -13,7 +13,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import BodyGuardMiddleware, RequestContextMiddleware
-from app.core.rate_limit import RedisRateLimitBackend, set_backend
+from app.core.rate_limit import RedisRateLimitBackend, rate_limit, set_backend
 from app.db.session import dispose_engine, init_engine
 from app.modules.admin.router import router as admin_router
 from app.modules.assets.router import router as assets_router
@@ -46,8 +46,9 @@ Conventions: `Authorization: Bearer <access token>`, `X-App-Mode: DEMO | TESTNET
 
 def build_api_router() -> APIRouter:
     api = APIRouter()
+    api.include_router(system_router)  # health checks must keep answering
+    general_limit = rate_limit("default", lambda: get_settings().rate_limit_default_per_minute)
     for router in (
-        system_router,
         auth_router,
         users_router,
         wallets_router,
@@ -63,7 +64,7 @@ def build_api_router() -> APIRouter:
         notifications_router,
         admin_router,
     ):
-        api.include_router(router)
+        api.include_router(router, dependencies=[Depends(general_limit)])
     return api
 
 

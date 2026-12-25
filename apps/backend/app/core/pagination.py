@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -35,8 +35,11 @@ def decode_cursor(cursor: str) -> tuple[datetime, str]:
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
         created, row_id = base64.urlsafe_b64decode(padded.encode()).decode().split("|", 1)
-        return datetime.fromisoformat(created), row_id
-    except (ValueError, UnicodeDecodeError) as exc:
+        moment = datetime.fromisoformat(created)
+        if moment.tzinfo is None:
+            raise ValueError("cursor without a time zone")
+        return moment.astimezone(UTC), row_id
+    except (ValueError, OverflowError) as exc:
         raise ValidationFailed("Invalid cursor", code="INVALID_CURSOR") from exc
 
 
@@ -50,7 +53,12 @@ def apply_cursor(
 ) -> Select[Any]:
     if cursor:
         created, raw_id = decode_cursor(cursor)
-        row_id: Any = id_type(raw_id)
+        try:
+            row_id: Any = id_type(raw_id)
+        except ValueError as exc:
+            raise ValidationFailed("Invalid cursor", code="INVALID_CURSOR") from exc
+        if isinstance(row_id, int) and not 0 <= row_id < 2**63:
+            raise ValidationFailed("Invalid cursor", code="INVALID_CURSOR")
         query = query.where(or_(created_col < created, and_(created_col == created, id_col < row_id)))
     return query.order_by(created_col.desc(), id_col.desc()).limit(limit + 1)
 

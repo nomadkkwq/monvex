@@ -1,16 +1,67 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { QrCode } from "@/components/qr-code";
-import { CopyButton, ErrorState, Skeleton, StatusBadge } from "@/components/ui";
+import { CopyButton, ErrorState, Skeleton, StatusBadge, errorMessage } from "@/components/ui";
 import { ApiError, createApiClient } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import type { PublicPaymentRequest } from "@/lib/api/types";
 import { formatCrypto, timeUntil } from "@/lib/format";
 
 import styles from "./pay.module.css";
+
+/** For payers whose wallet does not tell MONVEX about the payment. The server checks the hash on the blockchain. */
+export function SubmitPayment({ verifying, onSubmit }: { verifying: boolean; onSubmit: (hash: string) => Promise<boolean> }) {
+  const [hash, setHash] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      if (await onSubmit(hash.trim())) setHash("");
+      else setError("This transaction does not pay this request: the recipient, coin, amount or date is different.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className={styles.field} onSubmit={submit}>
+      {verifying ? (
+        <p className="alert" role="status">
+          Payment received by the server. It is waiting for confirmations on the blockchain.
+        </p>
+      ) : null}
+      <label htmlFor="tx-hash" className="muted">
+        {verifying ? "Wrong transaction? Enter another hash" : "Already paid? Enter the transaction hash"}
+      </label>
+      <input
+        id="tx-hash"
+        className="input mono"
+        value={hash}
+        maxLength={130}
+        spellCheck={false}
+        autoComplete="off"
+        aria-invalid={error ? true : undefined}
+        aria-describedby="tx-hash-hint"
+        onChange={(e) => setHash(e.target.value)}
+      />
+      <span id="tx-hash-hint" className={error ? "field-error" : "field-hint"} aria-live="polite">
+        {error ?? "Your wallet shows it in the details of the payment. It is public and safe to share."}
+      </span>
+      <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || hash.trim().length < 10}>
+        {busy ? "Checking the blockchain…" : "Check payment"}
+      </button>
+    </form>
+  );
+}
 
 const POLL_MS = 10_000;
 const LIVE_STATUSES = new Set(["open", "pending_verification"]);
@@ -93,7 +144,7 @@ export function PaymentView() {
       <div className={styles.header}>
         <div>
           <p className="muted">{data.merchant_name ? `Pay ${data.merchant_name}` : "Payment request"}</p>
-          <h1 className={`${styles.amount} tabular`}>{formatCrypto(data.amount_display, data.symbol)}</h1>
+          <h1 className={`${styles.amount} tabular`}>{formatCrypto(data.amount_display, data.symbol, data.decimals)}</h1>
           <p className="muted">on {data.network_name}</p>
         </div>
         <StatusBadge status={data.status} />
@@ -126,9 +177,17 @@ export function PaymentView() {
             Only send {data.symbol} on <strong>{data.network_name}</strong>. Funds sent on another network can be lost.
           </div>
           <p className="muted" style={{ fontSize: 14 }}>
-            Expires in {timeUntil(data.expires_at, now)}. This page updates automatically once the payment is confirmed
-            on chain.
+            {data.status === "open" ? `Expires in ${timeUntil(data.expires_at, now)}. ` : null}
+            Paying with the MONVEX app is noticed automatically. With any other wallet, enter the transaction hash below.
           </p>
+          <SubmitPayment
+            verifying={data.status === "pending_verification"}
+            onSubmit={async (hash) => {
+              const next = await api.submitPayment(id, hash);
+              setData(next);
+              return next.status !== "open";
+            }}
+          />
         </>
       ) : null}
 

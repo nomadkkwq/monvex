@@ -167,7 +167,7 @@ function DetailBody({
           {tx.status_reason ? <span className="muted"> · {tx.status_reason.replaceAll("_", " ")}</span> : null}
         </dd>
         <dt>Amount</dt>
-        <dd className="tabular">{formatCrypto(tx.amount_display, tx.symbol)}</dd>
+        <dd className="tabular">{formatCrypto(tx.amount_display, tx.symbol, tx.decimals)}</dd>
         <dt>From</dt>
         <dd className="mono">{tx.from_address}</dd>
         <dt>To</dt>

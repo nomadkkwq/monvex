@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_mode.dart';
 import '../config/assets.dart';
 import '../config/constants.dart';
+import '../core/api/api_client.dart';
 import '../core/api/models.dart';
 import '../core/chain/models.dart';
 import '../core/crypto/amount.dart';
@@ -107,13 +109,14 @@ class AccountNotifier extends AsyncNotifier<ApiUser?> {
     api.onSignedOut = () {
       if (ref.mounted) state = const AsyncData(null);
     };
-    if (!api.configured) return null;
-    try {
-      return await api.restore();
-    } catch (_) {
-      return null;
-    }
+    return api.restore();
   }
+
+  /// Started without a connection: keep trying, less and less often, instead of looking signed out.
+  static Duration? retry(int count, Object error) =>
+      error is ApiException && error.retryable
+      ? Duration(seconds: math.min(60, 2 << math.min(count, 5)))
+      : null;
 
   Future<void> signIn(String email, String password) async {
     final user = await ref.read(apiClientProvider).login(email, password);
@@ -141,6 +144,7 @@ class AccountNotifier extends AsyncNotifier<ApiUser?> {
 
 final accountProvider = AsyncNotifierProvider<AccountNotifier, ApiUser?>(
   AccountNotifier.new,
+  retry: AccountNotifier.retry,
 );
 
 /// Market prices from the API. DEMO falls back to labelled demo prices; TESTNET hides fiat values.

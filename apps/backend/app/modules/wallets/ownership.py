@@ -15,7 +15,9 @@ from datetime import datetime
 from eth_account import Account
 from eth_account.messages import encode_defunct
 from eth_keys.datatypes import Signature
+from eth_keys.exceptions import BadSignature
 from eth_utils.crypto import keccak
+from eth_utils.exceptions import ValidationError
 
 from app.domain.addresses import same_address, tron_address_from_evm_bytes
 
@@ -69,6 +71,6 @@ def verify_ownership(chain: str, address: str, message: str, signature: str) -> 
             return same_address("eth", recover_eth_signer(message, signature), address)
         if chain == "tron":
             return same_address("tron", recover_tron_signer(message, signature), address)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, BadSignature, ValidationError):
         return False
     return False

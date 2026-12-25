@@ -11,6 +11,7 @@ import 'package:monvex/core/storage/kv_store.dart';
 import 'package:monvex/state/activity_state.dart';
 import 'package:monvex/state/core_providers.dart';
 import 'package:monvex/state/wallet_state.dart';
+import 'package:monvex/ui/format.dart';
 
 String? go(SessionPhase phase, String location) =>
     redirectFor(phase, Uri.parse(location));
@@ -125,6 +126,16 @@ void main() {
       expect(stored['locale'], 'ru');
       expect(stored['hideBalances'], true);
     });
+  });
+
+  test('a tiny amount is not shown as zero', () {
+    final eth = assetInfo(AssetId.ethSepolia);
+    expect(formatCrypto(BigInt.zero, eth), '0 ETH');
+    expect(formatCrypto(BigInt.from(123), eth), '<0.000001 ETH');
+    expect(
+      formatCrypto(BigInt.from(123), eth, maxFraction: eth.decimals),
+      '0.000000000000000123 ETH',
+    );
   });
 
   test('outbox entries survive a JSON round trip', () {
