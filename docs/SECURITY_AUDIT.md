@@ -94,6 +94,6 @@ Tests: `apps/backend/tests/test_robustness.py`, `apps/mobile/test/tron_tx_test.d
 | Git history | search for known key formats and `.env` files | Nothing found (2026-12-23) |
 | Legacy Expo app | npm audit, runtime packages | 9 (4 high, 5 moderate) on 2026-12-25 |
 
-CI repeats these scans on every change and once a week (`.github/workflows/ci.yml`, job `scan`). The run for `ce8af5c` passed on GitHub.
+CI repeats these scans on every change and once a week (`.github/workflows/ci.yml`, job `scan`). The run for `daaec38` passed on GitHub.
 
 The legacy findings come from two places: Expo's build tools (`minimatch`, `css-what`, `domutils`), and `ws` inside `ethers`. The app talks to nodes over HTTP and opens no WebSocket. The fixes need a major Expo upgrade, which is not worth it for an app that is being replaced. Do not publish the legacy app.

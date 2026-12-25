@@ -1,6 +1,6 @@
 # MONVEX migration status
 
-Branch: `migration/monvex-platform`. The migration is in commit `3f985b5`; the design, performance and security upgrade in `9cfbc9b`, the secret scan fix in `ce8af5c`; all three are pushed. **The changes of the technical audit of 2026-12-25 are not committed yet** ([`MONVEX_TECHNICAL_AUDIT.md`](../MONVEX_TECHNICAL_AUDIT.md)). The legacy Expo app (`app/`, `src/`)
+Branch: `migration/monvex-platform`. The migration is in commit `3f985b5`; the design, performance and security upgrade in `9cfbc9b`, the secret scan fix in `ce8af5c`; the fixes of the technical audit in `daaec38` ([`MONVEX_TECHNICAL_AUDIT.md`](../MONVEX_TECHNICAL_AUDIT.md)). All are pushed. The legacy Expo app (`app/`, `src/`)
 is untouched and still the only build that has run on phones. User changes kept as they were:
 `index.ts`, `public/demo.html`, `src/ui/webScrollbar.ts`. Old drafts moved with `git mv` to
 `docs/legacy/`.
@@ -25,7 +25,7 @@ Run on 2026-12-25 unless a date says otherwise.
 | Legacy Expo app | `npm run typecheck`, `npx jest` | clean; 117 passed |
 | Secrets | `tools/security/secret_scan.py` | nothing new |
 | Mobile | `flutter build apk` / iOS build | **not run**: no Android SDK; iOS needs macOS |
-| CI | `.github/workflows/ci.yml` | green on GitHub for `ce8af5c`; not yet run for the uncommitted changes |
+| CI | `.github/workflows/ci.yml` | green on GitHub for `daaec38` |
 | Infra | `infra/docker-compose.yml` | **not run** (Docker not installed here) |
 
 ## Implemented
@@ -82,7 +82,7 @@ Run on 2026-12-25 unless a date says otherwise.
 2. Run the backend locally (`infra/docker-compose.yml` or a local PostgreSQL), build the app with
    `--dart-define-from-file=config/dart_defines.json`, sign in, send a testnet transfer and confirm the
    server moves it from `pending` to `confirmed`.
-3. Commit and push the audit changes (after review) and check the CI run.
+3. Review and merge the pull request.
 4. Port contacts and the analytics view; add light theme if still wanted.
 5. Work through [`PRODUCTION_READINESS.md`](PRODUCTION_READINESS.md).
 6. Retire the Expo app only after steps 1–2 pass on real devices.
